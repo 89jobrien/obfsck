@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::path::PathBuf;
 
-static BUNDLED_CONFIG: &str = include_str!("../config/secrets.yaml");
+pub(crate) static BUNDLED_CONFIG: &str = include_str!("../config/secrets.yaml");
 
 /// Arguments accepted by the canonical `obfsck` executable.
 #[derive(Debug, Parser)]
@@ -38,6 +38,24 @@ enum ObfsckCommand {
     Scan {
         #[command(flatten)]
         args: crate::scan::ScanArgs,
+    },
+    // Claude Code hook entry point. Hidden so `--help` and site/cli.html stay unchanged.
+    #[command(hide = true)]
+    Hook {
+        #[command(subcommand)]
+        event: crate::hook::HookEvent,
+    },
+    // Live key check. Hidden so `--help` and site/cli.html stay unchanged.
+    #[command(hide = true)]
+    Validate {
+        #[command(flatten)]
+        args: crate::validate::ValidateArgs,
+    },
+    // Transcript scan. Hidden so `--help` and site/cli.html stay unchanged.
+    #[command(hide = true)]
+    SessionScan {
+        #[command(flatten)]
+        args: crate::session_scan::SessionScanArgs,
     },
 }
 
@@ -137,6 +155,12 @@ pub fn run_from_args(args: ObfsckArgs) -> Result<i32> {
             crate::analyzer::run_from_args(args).map_err(miette::Report::new)
         }
         ObfsckCommand::Scan { args } => crate::scan::run_scan_from_args(args),
+        ObfsckCommand::Hook { event } => {
+            crate::hook::run(event)?;
+            Ok(0)
+        }
+        ObfsckCommand::Validate { args } => crate::validate::run_from_args(args),
+        ObfsckCommand::SessionScan { args } => crate::session_scan::run_from_args(args),
     }
 }
 

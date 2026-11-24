@@ -16,6 +16,8 @@ pub mod cli;
 #[cfg(feature = "analyzer")]
 pub mod clients;
 #[cfg(feature = "analyzer")]
+mod hook;
+#[cfg(feature = "analyzer")]
 pub mod logging;
 #[cfg(feature = "analyzer")]
 pub mod mcp;
@@ -23,6 +25,10 @@ pub mod mcp;
 pub mod scan;
 #[cfg(feature = "analyzer")]
 pub mod schema;
+#[cfg(feature = "analyzer")]
+mod session_scan;
+#[cfg(feature = "analyzer")]
+mod validate;
 
 pub mod adapters;
 pub mod ports;
@@ -308,6 +314,14 @@ impl Obfuscator {
             return out;
         }
 
+        self.obfuscate_line(text)
+    }
+
+    /// Redacts like [`Obfuscator::obfuscate`] but ignores `obfsck:ignore` markers.
+    ///
+    /// For text a model will read. Content that anyone can write to must not be
+    /// able to exempt a secret by carrying a marker comment.
+    pub fn obfuscate_unmarked(&mut self, text: &str) -> String {
         self.obfuscate_line(text)
     }
 

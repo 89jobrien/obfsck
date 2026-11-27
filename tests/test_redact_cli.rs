@@ -535,3 +535,34 @@ fn pii_on_default_redacts_pii_at_standard() {
         "--pii on: SSN not redacted at standard: {stdout}"
     );
 }
+
+/// #53: an unknown --level must fail rather than silently redact less.
+#[test]
+fn unknown_level_exits_nonzero_without_output() {
+    let out = run_redact_stdin_args("plain text\n", &["--level", "bogus"]);
+    assert!(!out.status.success(), "unknown level should fail");
+    assert!(out.stdout.is_empty(), "no output on bad level");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("unknown level 'bogus'"), "{stderr}");
+}
+
+/// #55: a secret that spans lines must be redacted, not only matched per line.
+#[test]
+fn multi_line_pem_block_is_redacted() {
+    let input = "before\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA0Z3VS5JJcds3xfn\nQ2ZzsM9HQ0sdLq8mK2DpEXAMPLE\n-----END RSA PRIVATE KEY-----\nafter\n";
+    let out = run_redact_stdin_args(input, &["--level", "minimal"]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !stdout.contains("MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn"),
+        "key body leaked: {stdout}"
+    );
+    assert!(
+        !stdout.contains("Q2ZzsM9HQ0sdLq8mK2DpEXAMPLE"),
+        "key body leaked: {stdout}"
+    );
+    assert!(
+        stdout.contains("before") && stdout.contains("after"),
+        "{stdout}"
+    );
+}

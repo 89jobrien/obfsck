@@ -566,3 +566,107 @@ fn multi_line_pem_block_is_redacted() {
         "{stdout}"
     );
 }
+
+/// #57: a user config adds to the bundled patterns instead of replacing them.
+#[test]
+fn custom_config_extends_bundled_patterns() {
+    use std::io::Write;
+    let mut cfg = tempfile::NamedTempFile::new().expect("temp config");
+    cfg.write_all(
+        b"custom:\n  - name: internal_token\n    pattern: 'ZZTOKEN-[0-9]+'\n    label: INTERNAL-TOKEN\n",
+    )
+    .expect("write config");
+    let input = "key AKIAABCDEFGHIJKLMNOP and ZZTOKEN-42\n";
+    let out = run_redact_stdin_args(input, &["--config", cfg.path().to_str().unwrap()]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !stdout.contains("AKIAABCDEFGHIJKLMNOP"),
+        "bundled AWS key leaked: {stdout}"
+    );
+    assert!(
+        !stdout.contains("ZZTOKEN-42"),
+        "custom token leaked: {stdout}"
+    );
+}
+
+/// #57: --replace-patterns restores the old behavior of using only the config.
+#[test]
+fn replace_patterns_drops_bundled_patterns() {
+    use std::io::Write;
+    let mut cfg = tempfile::NamedTempFile::new().expect("temp config");
+    cfg.write_all(
+        b"custom:\n  - name: internal_token\n    pattern: 'ZZTOKEN-[0-9]+'\n    label: INTERNAL-TOKEN\n",
+    )
+    .expect("write config");
+    let input = "key AKIAABCDEFGHIJKLMNOP and ZZTOKEN-42\n";
+    let out = run_redact_stdin_args(
+        input,
+        &[
+            "--config",
+            cfg.path().to_str().unwrap(),
+            "--replace-patterns",
+        ],
+    );
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("AKIAABCDEFGHIJKLMNOP"),
+        "bundled key should be dropped: {stdout}"
+    );
+    assert!(
+        !stdout.contains("ZZTOKEN-42"),
+        "custom token leaked: {stdout}"
+    );
+}
+
+/// #57: a user pattern with a bundled pattern's name overrides that pattern.
+#[test]
+fn custom_pattern_overrides_bundled_pattern_of_same_name() {
+    use std::io::Write;
+    let mut cfg = tempfile::NamedTempFile::new().expect("temp config");
+    cfg.write_all(
+        b"custom:\n  - name: aws_access_key\n    pattern: 'NEVER_MATCHES_ANYTHING_XYZ'\n    label: AWS-KEY\n",
+    )
+    .expect("write config");
+    let input = "key AKIAABCDEFGHIJKLMNOP\n";
+    let out = run_redact_stdin_args(input, &["--config", cfg.path().to_str().unwrap()]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("AKIAABCDEFGHIJKLMNOP"),
+        "override should replace bundled pattern: {stdout}"
+    );
+}
+
+/// #56: --audit counts equal the replacements in the output. Suppressed lines
+/// add nothing, and allowlisted matches are not counted.
+#[test]
+fn audit_counts_match_output_replacements() {
+    let input =
+        "AKIAABCDEFGHIJKLMNOP\nAKIAZYXWVUTSRQPONMLK\nAKIAQQQQQQQQQQQQQQQQ // obfsck:ignore\n";
+    let out = run_redact_stdin_args(input, &["--audit"]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(stdout.matches("[REDACTED-").count(), 2, "{stdout}");
+    assert!(
+        stderr.contains("Audit report: 1 pattern type(s), 2 total match(es)"),
+        "{stderr}"
+    );
+}
+
+/// #56: an allowlisted match is neither redacted nor counted.
+#[test]
+fn audit_does_not_count_allowlisted_matches() {
+    let input = "AKIAABCDEFGHIJKLMNOP\n";
+    let out = run_redact_stdin_args(input, &["--audit", "--allowlist", "AKIAABCDEFGHIJKLMNOP"]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stdout.contains("AKIAABCDEFGHIJKLMNOP"), "{stdout}");
+    assert!(
+        stderr.contains("Audit report: 0 pattern type(s), 0 total match(es)"),
+        "{stderr}"
+    );
+}

@@ -1,10 +1,9 @@
 //! Routes canonical redaction and analysis commands and handles redaction I/O.
 
 use crate::yaml_config::SecretsConfig;
-use crate::{Allowlist, ObfuscationLevel, Obfuscator, PatternSet, suppression};
+use crate::{ObfuscationLevel, Obfuscator, PatternSet};
 use clap::{Parser, Subcommand, ValueEnum};
 use miette::{Context, IntoDiagnostic, Result};
-use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::PathBuf;
 
@@ -66,8 +65,13 @@ pub struct RedactArgs {
 
     /// Path to secrets YAML config.
     /// Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config.
+    /// Its patterns are added to the bundled set; see --replace-patterns.
     #[arg(short, long)]
     config: Option<String>,
+
+    /// Use only the patterns from --config (or the user config), dropping the bundled set.
+    #[arg(long)]
+    replace_patterns: bool,
 
     /// Print a per-pattern match report to stderr. Output is still written to stdout.
     #[arg(long)]
@@ -157,9 +161,13 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
     } else {
         load_config(args.config.as_deref())?
     };
-    let mut config: SecretsConfig = serde_yaml::from_str(&yaml)
-        .into_diagnostic()
-        .wrap_err("failed to parse secrets config")?;
+    let mut config = parse_secrets_config(&yaml)?;
+    // A user config adds to the bundled patterns unless --replace-patterns is
+    // given. Skip the merge when no user config was found, since load_config
+    // then returned the bundled text itself.
+    if !model_ingress && !args.replace_patterns && yaml != BUNDLED_CONFIG {
+        config = merge_configs(parse_secrets_config(BUNDLED_CONFIG)?, config);
+    }
 
     let pii_enabled = !matches!(
         args.pii.to_ascii_lowercase().as_str(),
@@ -236,7 +244,6 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
             );
         }
     }
-    let audit_allowlist = Allowlist::new(allowlist.clone());
 
     // Obfuscator persists token mappings across lines — same user/IP/host gets
     // the same stable token throughout the entire input.
@@ -244,10 +251,6 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
         .with_pii(pii_enabled)
         .with_pattern_set(pattern_set.clone())
         .with_allowlist(allowlist);
-
-    // TODO(roadmap-audit): Provide structured, non-mutating findings for the full engine.
-    // Audit counts accumulated across all lines.
-    let mut audit_counts: HashMap<String, usize> = HashMap::new();
 
     let mut reader = open_reader(args.input.as_deref())?;
     let writer = open_writer(args.output.as_deref())?;
@@ -264,44 +267,6 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
         .wrap_err("failed to read input")?;
     let text = decode_input(&bytes)?;
 
-    if args.audit {
-        // Audit still runs line by line. #56 tracks deriving these counts from
-        // the redaction pass instead.
-        let mut tracker = suppression::SuppressionTracker::default();
-        for line in text.lines() {
-            // A line marked as fixture data is not a finding.
-            if tracker.is_suppressed(line) {
-                continue;
-            }
-            let mut audit_text = line.to_string();
-            for pattern in pattern_set.patterns() {
-                if !pattern.applies_at(level, pii_enabled) {
-                    continue;
-                }
-                let replacement = format!("[REDACTED-{}]", pattern.label());
-                let count = pattern
-                    .regex()
-                    .find_iter(&audit_text)
-                    .filter(|matched| !audit_allowlist.contains(matched.as_str()))
-                    .count();
-                if count > 0 {
-                    *audit_counts.entry(replacement.clone()).or_insert(0) += count;
-                }
-                audit_text = pattern
-                    .regex()
-                    .replace_all(&audit_text, |captures: &regex::Captures<'_>| {
-                        let matched = &captures[0];
-                        if audit_allowlist.contains(matched) {
-                            matched.to_string()
-                        } else {
-                            replacement.clone()
-                        }
-                    })
-                    .into_owned();
-            }
-        }
-    }
-
     // `obfuscate` handles `obfsck:ignore` markers itself, including the line
     // below a marker-only line, so the whole text can go through in one call.
     let redacted = obfuscator.obfuscate(text);
@@ -312,6 +277,8 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
     }
 
     if args.audit {
+        // Counts come from the redaction pass itself, so they match the output.
+        let audit_counts = obfuscator.redaction_counts();
         let total: usize = audit_counts.values().sum();
         eprintln!(
             "Audit report: {} pattern type(s), {} total match(es)",
@@ -360,6 +327,45 @@ fn open_writer(path: Option<&std::path::Path>) -> Result<Box<dyn Write>> {
         }
         None => Ok(Box::new(io::stdout())),
     }
+}
+
+fn parse_secrets_config(yaml: &str) -> Result<SecretsConfig> {
+    serde_yaml::from_str(yaml)
+        .into_diagnostic()
+        .wrap_err("failed to parse secrets config")
+}
+
+/// Layers `overlay` over `base`. An overlay pattern replaces any pattern with
+/// the same name, wherever it sits in `base`. An overlay group keeps its own
+/// `enabled` and `min_level`, so a user can turn a bundled group off.
+fn merge_configs(mut base: SecretsConfig, overlay: SecretsConfig) -> SecretsConfig {
+    for (group_name, group) in overlay.groups {
+        for pattern in &group.patterns {
+            remove_pattern(&mut base, &pattern.name);
+        }
+        match base.groups.get_mut(&group_name) {
+            Some(existing) => {
+                existing.enabled = group.enabled;
+                existing.min_level = group.min_level;
+                existing.patterns.extend(group.patterns);
+            }
+            None => {
+                base.groups.insert(group_name, group);
+            }
+        }
+    }
+    for pattern in overlay.custom {
+        remove_pattern(&mut base, &pattern.name);
+        base.custom.push(pattern);
+    }
+    base
+}
+
+fn remove_pattern(config: &mut SecretsConfig, name: &str) {
+    for group in config.groups.values_mut() {
+        group.patterns.retain(|pattern| pattern.name != name);
+    }
+    config.custom.retain(|pattern| pattern.name != name);
 }
 
 fn load_config(explicit_path: Option<&str>) -> Result<String> {

@@ -235,6 +235,10 @@ pub struct Obfuscator {
     pattern_set: PatternSet,
     map: ObfuscationMap,
     counters: Counters,
+    /// Replacements written so far, keyed by the token in the output (for
+    /// example `[REDACTED-AWS-KEY]`). Counted where the replacement is made, so
+    /// these match the output exactly and suppressed lines add nothing.
+    redaction_counts: HashMap<String, usize>,
 }
 
 impl Obfuscator {
@@ -247,6 +251,7 @@ impl Obfuscator {
             pattern_set: default_pattern_set(),
             map: ObfuscationMap::default(),
             counters: Counters::default(),
+            redaction_counts: HashMap::new(),
         }
     }
 
@@ -275,6 +280,11 @@ impl Obfuscator {
     }
 
     /// Returns an owned snapshot of mappings accumulated so far.
+    /// Returns how many times each redaction token was written to the output.
+    pub fn redaction_counts(&self) -> &HashMap<String, usize> {
+        &self.redaction_counts
+    }
+
     pub fn mapping(&self) -> ObfuscationMapExport {
         self.map.export()
     }
@@ -638,6 +648,10 @@ impl Obfuscator {
                         .collect::<String>();
                     truncated.push_str("...");
                     self.map.secrets.insert(truncated);
+                    *self
+                        .redaction_counts
+                        .entry("[REDACTED-HIGH-ENTROPY]".to_string())
+                        .or_insert(0) += 1;
                     "[REDACTED-HIGH-ENTROPY]".to_string()
                 } else {
                     s.to_string()
@@ -652,6 +666,7 @@ impl Obfuscator {
         let mut output: Cow<'_, str> = Cow::Borrowed(text);
         let allowlist = &self.allowlist;
         let secrets = &mut self.map.secrets;
+        let redaction_counts = &mut self.redaction_counts;
 
         for pattern in self.pattern_set.patterns() {
             if !pattern.applies_at(self.level, self.pii)
@@ -674,7 +689,9 @@ impl Obfuscator {
                         .collect::<String>();
                     truncated.push_str("...");
                     secrets.insert(truncated);
-                    format!("[REDACTED-{label}]")
+                    let token = format!("[REDACTED-{label}]");
+                    *redaction_counts.entry(token.clone()).or_insert(0) += 1;
+                    token
                 })
                 .into_owned();
             output = Cow::Owned(replaced);
@@ -842,6 +859,8 @@ pub mod yaml_config {
 
     #[derive(Debug, Deserialize)]
     pub struct SecretsConfig {
+        // Optional so an overlay file can add only `custom` patterns.
+        #[serde(default)]
         pub groups: IndexMap<String, Group>,
         #[serde(default)]
         pub custom: Vec<PatternDef>,

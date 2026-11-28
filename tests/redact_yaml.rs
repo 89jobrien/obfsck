@@ -81,8 +81,8 @@ fn test_paranoid_only_not_applied_at_minimal() {
 #[test]
 fn test_paranoid_only_applied_at_paranoid_level() {
     let yaml = include_str!("../config/secrets.yaml");
-    // 40-char hex matches aws_secret_key paranoid pattern
-    let input = "val=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    // aws_secret_key is keyword-gated, so the 40-char value needs its keyword
+    let input = "AWS_SECRET_ACCESS_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let result = apply_yaml_patterns(yaml, input, ObfuscationLevel::Paranoid);
     assert!(
         !result.contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),

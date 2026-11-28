@@ -58,14 +58,23 @@ impl Default for ObfsckAuditor {
 impl Auditor for ObfsckAuditor {
     fn audit(&self, text: &str) -> Vec<AuditHit> {
         let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        // Redaction is first-match-wins in pattern order, so a span an earlier
+        // pattern already claimed is not counted again by an overlapping one.
+        let mut claimed: Vec<(usize, usize)> = Vec::new();
 
         for pattern in self.patterns.patterns() {
             if !pattern.applies_at(self.level, true) {
                 continue;
             }
-            let count = pattern.regex().find_iter(text).count();
-            if count > 0 {
-                *counts.entry(pattern.label().to_string()).or_insert(0) += count;
+            for m in pattern.regex().find_iter(text) {
+                let overlaps = claimed
+                    .iter()
+                    .any(|&(start, end)| m.start() < end && start < m.end());
+                if overlaps {
+                    continue;
+                }
+                claimed.push((m.start(), m.end()));
+                *counts.entry(pattern.label().to_string()).or_insert(0) += 1;
             }
         }
 

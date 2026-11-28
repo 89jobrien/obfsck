@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "algorithm": "sha256-normalized-core-contract-v1",
+  "surfaces": [
+    {
+      "name": "src/api",
+      "path": "src/bin/api.rs",
+      "hash": "6f6bdcda6dab4ca17b294b6bb5fbe08677c58bfb7840ce4489b8a3df4b2fa75c"
+    }
+  ]
+}

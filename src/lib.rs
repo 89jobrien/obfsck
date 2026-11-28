@@ -451,6 +451,12 @@ impl Obfuscator {
             let replaced = ipv6_candidate_re()
                 .replace_all(s.as_ref(), |caps: &regex::Captures<'_>| {
                     let ip = &caps[0];
+                    let bounded = caps
+                        .get(0)
+                        .is_some_and(|m| is_word_bounded(s.as_ref(), m.start(), m.end()));
+                    if !bounded {
+                        return ip.to_string();
+                    }
                     let Ok(parsed) = ip.parse::<Ipv6Addr>() else {
                         return ip.to_string();
                     };
@@ -593,7 +599,16 @@ impl Obfuscator {
         path_re()
             .replace_all(text, |caps: &regex::Captures<'_>| {
                 let path = &caps[0];
-                if self.allowlist.contains(path) || is_sensitive_path(path) {
+                let url = caps
+                    .get(0)
+                    .is_some_and(|m| in_url_token(text, m.start(), m.end()));
+                // A match that runs straight into a `[TOKEN-N]` placeholder (`/Users/[USER-1]`)
+                // was redacted on an earlier pass. Re-tokenizing the `/Users/` prefix would
+                // strip its trailing separator.
+                let placeholder = caps
+                    .get(0)
+                    .is_some_and(|m| text[m.end()..].starts_with('['));
+                if self.allowlist.contains(path) || is_sensitive_path(path) || url || placeholder {
                     return path.to_string();
                 }
 
@@ -619,6 +634,15 @@ impl Obfuscator {
                 if self.allowlist.contains(hostname) {
                     return hostname.to_string();
                 }
+                let m = caps.get(0);
+                let rest = m.map_or("", |m| &text[m.end()..]);
+                let in_url = m.is_some_and(|m| in_url_token(text, m.start(), m.end()));
+                // `f(x)` and `a.b_c` are code, `host/path` is a path or image ref,
+                // and anything in a `scheme://` token is a URL. None is a bare host.
+                let code_or_ref = rest.starts_with(['(', '_', '/']) || in_url;
+                if !is_hostname_candidate(hostname) || code_or_ref {
+                    return hostname.to_string();
+                }
                 match hostname.to_ascii_lowercase().as_str() {
                     "localhost" | "localhost.localdomain" => hostname.to_string(),
                     _ => get_or_create_token(counters, TokenCategory::Host, hostname, hostnames),
@@ -639,7 +663,21 @@ impl Obfuscator {
         high_entropy_candidate_re()
             .replace_all(text, |caps: &regex::Captures<'_>| {
                 let s = &caps[0];
-                if s.len() >= Self::HIGH_ENTROPY_MIN_LEN
+                // A candidate right after `/` is a path segment, not a secret.
+                let path_segment = caps
+                    .get(0)
+                    .is_some_and(|m| text[..m.start()].ends_with('/'));
+                // `KEY=/path/to/file` is a path value, not a secret. Only a bare
+                // identifier on the left of `=/` counts, so `token=abc/...` still scans.
+                let path_value = s.split_once("=/").is_some_and(|(key, _)| {
+                    !key.is_empty()
+                        && key
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                });
+                if !path_segment
+                    && !path_value
+                    && s.len() >= Self::HIGH_ENTROPY_MIN_LEN
                     && shannon_entropy(s) > Self::HIGH_ENTROPY_THRESHOLD
                 {
                     // Check allowlist before redacting
@@ -695,6 +733,46 @@ impl Obfuscator {
         }
         output.into_owned()
     }
+}
+
+/// True when the match is not glued to a larger word on either side, so
+/// `d::e` inside `std::env` is not read as an IPv6 address.
+fn is_word_bounded(text: &str, start: usize, end: usize) -> bool {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let before = text[..start].chars().next_back();
+    let after = text[end..].chars().next();
+    !before.is_some_and(is_word) && !after.is_some_and(is_word)
+}
+
+/// True when the match sits in a whitespace-delimited token that contains
+/// `://`, so it is part of a URL rather than free text.
+fn in_url_token(text: &str, start: usize, end: usize) -> bool {
+    let token_start = text[..start]
+        .char_indices()
+        .rev()
+        .find(|(_, c)| c.is_whitespace())
+        .map_or(0, |(i, c)| i + c.len_utf8());
+    let token_end = text[end..]
+        .char_indices()
+        .find(|(_, c)| c.is_whitespace())
+        .map_or(text.len(), |(i, _)| end + i);
+    text[token_start..token_end].contains("://")
+}
+
+/// Extensions that look like a top-level domain. `lib.rs` and `db.env` are
+/// files, not hosts.
+const FILE_EXTENSIONS: &[&str] = &[
+    "rs", "toml", "yaml", "yml", "json", "md", "env", "lock", "txt", "log", "py", "sh", "go", "js",
+    "ts", "nu", "conf", "cfg", "ini", "pem", "lua", "c", "h", "cpp", "java", "rb", "html", "css",
+    "xml",
+];
+
+/// A host needs an alphabetic top-level label that is not a file extension,
+/// so version numbers such as `0.2.0` and `1.25` are not read as hosts.
+fn is_hostname_candidate(hostname: &str) -> bool {
+    let tld = hostname.rsplit('.').next().unwrap_or(hostname);
+    let tld = tld.to_ascii_lowercase();
+    tld.bytes().all(|b| b.is_ascii_alphabetic()) && !FILE_EXTENSIONS.contains(&tld.as_str())
 }
 
 fn get_or_create_token(

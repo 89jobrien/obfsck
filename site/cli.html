@@ -65,7 +65,9 @@ Arguments:
 Options:
   -o, --output &lt;OUTPUT&gt;        Write redacted output to this file instead of stdout
   -l, --level &lt;LEVEL&gt;          Obfuscation level: minimal, standard, paranoid [default: minimal]
-  -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config
+      --policy &lt;POLICY&gt;        Redaction policy. Model-ingress uses only bundled patterns and ignores allowlists [default: default] [possible values: default, model-ingress]
+  -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config. Its patterns are added to the bundled set; see --replace-patterns
+      --replace-patterns       Use only the patterns from --config (or the user config), dropping the bundled set
       --audit                  Print a per-pattern match report to stderr. Output is still written to stdout
       --profile &lt;PROFILE&gt;      Preset profile: default, pii, full, paranoid [default: default]
       --pii &lt;PII&gt;              Enable or disable PII redaction (email, IP, names, SSN, etc.). Secrets (API keys, tokens) are always redacted regardless of this flag. Accepted values: on, off, true, false, yes, no, 1, 0 [default: on]
@@ -147,7 +149,9 @@ Arguments:
 Options:
   -o, --output &lt;OUTPUT&gt;        Write redacted output to this file instead of stdout
   -l, --level &lt;LEVEL&gt;          Obfuscation level: minimal, standard, paranoid [default: minimal]
-  -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config
+      --policy &lt;POLICY&gt;        Redaction policy. Model-ingress uses only bundled patterns and ignores allowlists [default: default] [possible values: default, model-ingress]
+  -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config. Its patterns are added to the bundled set; see --replace-patterns
+      --replace-patterns       Use only the patterns from --config (or the user config), dropping the bundled set
       --audit                  Print a per-pattern match report to stderr. Output is still written to stdout
       --profile &lt;PROFILE&gt;      Preset profile: default, pii, full, paranoid [default: default]
       --pii &lt;PII&gt;              Enable or disable PII redaction (email, IP, names, SSN, etc.). Secrets (API keys, tokens) are always redacted regardless of this flag. Accepted values: on, off, true, false, yes, no, 1, 0 [default: on]

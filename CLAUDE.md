@@ -75,11 +75,11 @@ mise run baml:dry-run   # Analyzer without LLM calls (inspect prompt)
 Secret patterns live in **one place**: `config/secrets.yaml`. `build.rs` generates Rust into
 Cargo's `OUT_DIR` and `src/lib.rs` includes it at compile time — do not edit generated output.
 
-`~/.config/obfsck/secrets.yaml` **replaces** the YAML selected for the CLI pattern pass, and
-the compiled-in bundled definitions are not applied afterward. `Obfuscator::with_pattern_set`
-documents this directly ("Replaces the bundled secret patterns"). A custom config that defines
-fewer patterns therefore redacts fewer secrets — verified: with a minimal custom config,
-`aws_key=AKIA…` passes through untouched.
+The YAML selected for the CLI pattern pass (`--config` or `~/.config/obfsck/secrets.yaml`) is
+**merged over** the bundled definitions: its patterns are added, and a pattern with the same
+name replaces the bundled one. `--replace-patterns` restores the old behaviour of using only the
+selected YAML. `Obfuscator::with_pattern_set` still replaces the bundled set, as its docs say.
+With `--replace-patterns` and a minimal custom config, `aws_key=AKIA…` passes through untouched.
 
 ## Documentation Gates
 

@@ -545,3 +545,24 @@ fn unknown_level_exits_nonzero_without_output() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("unknown level 'bogus'"), "{stderr}");
 }
+
+/// #55: a secret that spans lines must be redacted, not only matched per line.
+#[test]
+fn multi_line_pem_block_is_redacted() {
+    let input = "before\n-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA0Z3VS5JJcds3xfn\nQ2ZzsM9HQ0sdLq8mK2DpEXAMPLE\n-----END RSA PRIVATE KEY-----\nafter\n";
+    let out = run_redact_stdin_args(input, &["--level", "minimal"]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        !stdout.contains("MIIEowIBAAKCAQEA0Z3VS5JJcds3xfn"),
+        "key body leaked: {stdout}"
+    );
+    assert!(
+        !stdout.contains("Q2ZzsM9HQ0sdLq8mK2DpEXAMPLE"),
+        "key body leaked: {stdout}"
+    );
+    assert!(
+        stdout.contains("before") && stdout.contains("after"),
+        "{stdout}"
+    );
+}

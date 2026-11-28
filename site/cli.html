@@ -101,6 +101,8 @@ Options:
           Log the obfuscation token summary for each analyzed alert
   -j, --json
           Emit results as JSON instead of rendered text
+      --show-mapping
+          Include the original-to-token mapping in --json output. The mapping holds original IPs, users, hosts and paths, so it is left out by default
       --loki-url &lt;LOKI_URL&gt;
           Override the Loki URL. Implies the loki backend
       --victorialogs-url &lt;VICTORIALOGS_URL&gt;
@@ -186,6 +188,8 @@ Options:
           Log the obfuscation token summary for each analyzed alert
   -j, --json
           Emit results as JSON instead of rendered text
+      --show-mapping
+          Include the original-to-token mapping in --json output. The mapping holds original IPs, users, hosts and paths, so it is left out by default
       --loki-url &lt;LOKI_URL&gt;
           Override the Loki URL. Implies the loki backend
       --victorialogs-url &lt;VICTORIALOGS_URL&gt;

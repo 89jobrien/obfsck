@@ -1,0 +1,5 @@
+{
+  "minimal": {"recall": 1.0, "false_positive_rate": 0.0},
+  "standard": {"recall": 0.9756, "false_positive_rate": 0.1667},
+  "paranoid": {"recall": 0.9777, "false_positive_rate": 0.4167}
+}

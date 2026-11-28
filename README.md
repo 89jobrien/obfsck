@@ -66,8 +66,11 @@ obfsck redact input.txt --level paranoid   # + paths, hostnames, high-entropy
 # Audit mode — report findings to stderr while writing redacted output
 obfsck redact input.txt --audit
 
-# Custom secrets config (replaces the bundled pattern set)
+# Custom secrets config (adds to the bundled pattern set)
 obfsck redact input.txt --config ~/.config/obfsck/secrets.yaml
+
+# Use only the custom config, dropping the bundled patterns
+obfsck redact input.txt --config ~/.config/obfsck/secrets.yaml --replace-patterns
 ```
 
 ### Flags

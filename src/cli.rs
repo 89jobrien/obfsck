@@ -83,8 +83,13 @@ pub struct RedactArgs {
 
     /// Path to secrets YAML config.
     /// Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config.
+    /// Its patterns are added to the bundled set; see --replace-patterns.
     #[arg(short, long)]
     config: Option<String>,
+
+    /// Use only the patterns from --config (or the user config), dropping the bundled set.
+    #[arg(long)]
+    replace_patterns: bool,
 
     /// Print a per-pattern match report to stderr. Output is still written to stdout.
     #[arg(long)]
@@ -180,9 +185,13 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
     } else {
         load_config(args.config.as_deref())?
     };
-    let mut config: SecretsConfig = serde_yaml::from_str(&yaml)
-        .into_diagnostic()
-        .wrap_err("failed to parse secrets config")?;
+    let mut config = parse_secrets_config(&yaml)?;
+    // A user config adds to the bundled patterns unless --replace-patterns is
+    // given. Skip the merge when no user config was found, since load_config
+    // then returned the bundled text itself.
+    if !model_ingress && !args.replace_patterns && yaml != BUNDLED_CONFIG {
+        config = merge_configs(parse_secrets_config(BUNDLED_CONFIG)?, config);
+    }
 
     let pii_enabled = !matches!(
         args.pii.to_ascii_lowercase().as_str(),
@@ -342,6 +351,45 @@ fn open_writer(path: Option<&std::path::Path>) -> Result<Box<dyn Write>> {
         }
         None => Ok(Box::new(io::stdout())),
     }
+}
+
+fn parse_secrets_config(yaml: &str) -> Result<SecretsConfig> {
+    serde_yaml::from_str(yaml)
+        .into_diagnostic()
+        .wrap_err("failed to parse secrets config")
+}
+
+/// Layers `overlay` over `base`. An overlay pattern replaces any pattern with
+/// the same name, wherever it sits in `base`. An overlay group keeps its own
+/// `enabled` and `min_level`, so a user can turn a bundled group off.
+fn merge_configs(mut base: SecretsConfig, overlay: SecretsConfig) -> SecretsConfig {
+    for (group_name, group) in overlay.groups {
+        for pattern in &group.patterns {
+            remove_pattern(&mut base, &pattern.name);
+        }
+        match base.groups.get_mut(&group_name) {
+            Some(existing) => {
+                existing.enabled = group.enabled;
+                existing.min_level = group.min_level;
+                existing.patterns.extend(group.patterns);
+            }
+            None => {
+                base.groups.insert(group_name, group);
+            }
+        }
+    }
+    for pattern in overlay.custom {
+        remove_pattern(&mut base, &pattern.name);
+        base.custom.push(pattern);
+    }
+    base
+}
+
+fn remove_pattern(config: &mut SecretsConfig, name: &str) {
+    for group in config.groups.values_mut() {
+        group.patterns.retain(|pattern| pattern.name != name);
+    }
+    config.custom.retain(|pattern| pattern.name != name);
 }
 
 fn load_config(explicit_path: Option<&str>) -> Result<String> {

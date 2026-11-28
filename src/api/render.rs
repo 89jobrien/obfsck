@@ -139,6 +139,17 @@ pub(super) fn render_analysis_html(view: &AnalysisPageView<'_>) -> String {
         ""
     };
 
+    // Cached and history views have no original text, so the obfuscated text is
+    // the only alert shown there.
+    let original_section = if view.original_output.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<h2>Original Alert</h2><pre>{}</pre>",
+            html_escape(view.original_output)
+        )
+    };
+
     let obf_section = if !view.obfuscated_output.is_empty()
         && view.obfuscated_output != view.original_output
     {
@@ -157,9 +168,8 @@ pub(super) fn render_analysis_html(view: &AnalysisPageView<'_>) -> String {
     };
 
     format!(
-        "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Alert Analysis</title><style>body{{font-family:-apple-system,sans-serif;background:#111217;color:#d8d9da;padding:20px;line-height:1.6;}}.container{{max-width:900px;margin:0 auto;}}h1{{color:#ff9830;}}h2{{color:#73bf69;}}.card{{background:#1f2129;border-radius:8px;padding:20px;margin-bottom:20px;border-left:4px solid #3274d9;}}.card.critical{{border-left-color:#f2495c;}}.card.high{{border-left-color:#ff9830;}}.card.medium{{border-left-color:#fade2a;}}.card.low{{border-left-color:#73bf69;}}pre{{background:#181b1f;padding:15px;border-radius:4px;overflow-x:auto;border:1px solid #2c3235;}}.badge{{display:inline-block;background:#3274d9;color:white;padding:4px 10px;border-radius:4px;font-size:0.85em;margin-right:8px;}}.severity{{display:inline-block;padding:4px 12px;border-radius:4px;font-weight:bold;background:#2a2d35;}}</style></head><body><div class='container'><p><a href='/'>← API Home</a> · <a href='/history'>History</a></p><h1>Alert Analysis{cached_badge}</h1><div class='card'><strong>Privacy Protected:</strong> Sensitive data was obfuscated before AI analysis. <em>{}</em></div><h2>Original Alert</h2><pre>{}</pre>{obf_section}<div class='card {severity_class}'><h2>Attack Vector</h2><p>{attack_vector}</p><h2>MITRE ATT&CK</h2><p><span class='badge'>{mitre_tactic}</span><span class='badge'>{mitre_technique_id} - {mitre_technique_name}</span></p><h2>Risk Assessment</h2><p><span class='severity'>{risk_severity}</span> Confidence: {risk_confidence}</p><p>{risk_impact}</p></div><h2>Mitigations</h2><div class='card'>{}</div><h2>False Positive Assessment</h2><div class='card'><p>Likelihood: {fp_likelihood}</p></div>{investigate_section}<h2>Summary</h2><div class='card'><p>{summary}</p></div>{mapping_block}<p style='margin-top:40px;color:#6e6e6e;'>Analyzed at {}</p></div></body></html>",
+        "<!DOCTYPE html><html><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width, initial-scale=1.0'><title>Alert Analysis</title><style>body{{font-family:-apple-system,sans-serif;background:#111217;color:#d8d9da;padding:20px;line-height:1.6;}}.container{{max-width:900px;margin:0 auto;}}h1{{color:#ff9830;}}h2{{color:#73bf69;}}.card{{background:#1f2129;border-radius:8px;padding:20px;margin-bottom:20px;border-left:4px solid #3274d9;}}.card.critical{{border-left-color:#f2495c;}}.card.high{{border-left-color:#ff9830;}}.card.medium{{border-left-color:#fade2a;}}.card.low{{border-left-color:#73bf69;}}pre{{background:#181b1f;padding:15px;border-radius:4px;overflow-x:auto;border:1px solid #2c3235;}}.badge{{display:inline-block;background:#3274d9;color:white;padding:4px 10px;border-radius:4px;font-size:0.85em;margin-right:8px;}}.severity{{display:inline-block;padding:4px 12px;border-radius:4px;font-weight:bold;background:#2a2d35;}}</style></head><body><div class='container'><p><a href='/'>← API Home</a> · <a href='/history'>History</a></p><h1>Alert Analysis{cached_badge}</h1><div class='card'><strong>Privacy Protected:</strong> Sensitive data was obfuscated before AI analysis. <em>{}</em></div>{original_section}{obf_section}<div class='card {severity_class}'><h2>Attack Vector</h2><p>{attack_vector}</p><h2>MITRE ATT&CK</h2><p><span class='badge'>{mitre_tactic}</span><span class='badge'>{mitre_technique_id} - {mitre_technique_name}</span></p><h2>Risk Assessment</h2><p><span class='severity'>{risk_severity}</span> Confidence: {risk_confidence}</p><p>{risk_impact}</p></div><h2>Mitigations</h2><div class='card'>{}</div><h2>False Positive Assessment</h2><div class='card'><p>Likelihood: {fp_likelihood}</p></div>{investigate_section}<h2>Summary</h2><div class='card'><p>{summary}</p></div>{mapping_block}<p style='margin-top:40px;color:#6e6e6e;'>Analyzed at {}</p></div></body></html>",
         html_escape(view.timestamp),
-        html_escape(view.original_output),
         mitigation_sections,
         html_escape(view.timestamp)
     )

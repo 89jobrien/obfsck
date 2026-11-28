@@ -1,10 +1,9 @@
 //! Routes canonical redaction and analysis commands and handles redaction I/O.
 
 use crate::yaml_config::SecretsConfig;
-use crate::{Allowlist, ObfuscationLevel, Obfuscator, PatternSet, suppression};
+use crate::{ObfuscationLevel, Obfuscator, PatternSet};
 use clap::{Parser, Subcommand, ValueEnum};
 use miette::{Context, IntoDiagnostic, Result};
-use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::PathBuf;
 
@@ -260,7 +259,6 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
             );
         }
     }
-    let audit_allowlist = Allowlist::new(allowlist.clone());
 
     // Obfuscator persists token mappings across lines — same user/IP/host gets
     // the same stable token throughout the entire input.
@@ -268,10 +266,6 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
         .with_pii(pii_enabled)
         .with_pattern_set(pattern_set.clone())
         .with_allowlist(allowlist);
-
-    // TODO(roadmap-audit): Provide structured, non-mutating findings for the full engine.
-    // Audit counts accumulated across all lines.
-    let mut audit_counts: HashMap<String, usize> = HashMap::new();
 
     let mut reader = open_reader(args.input.as_deref())?;
     let writer = open_writer(args.output.as_deref())?;
@@ -288,44 +282,6 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
         .wrap_err("failed to read input")?;
     let text = decode_input(&bytes)?;
 
-    if args.audit {
-        // Audit still runs line by line. #56 tracks deriving these counts from
-        // the redaction pass instead.
-        let mut tracker = suppression::SuppressionTracker::default();
-        for line in text.lines() {
-            // A line marked as fixture data is not a finding.
-            if tracker.is_suppressed(line) {
-                continue;
-            }
-            let mut audit_text = line.to_string();
-            for pattern in pattern_set.patterns() {
-                if !pattern.applies_at(level, pii_enabled) {
-                    continue;
-                }
-                let replacement = format!("[REDACTED-{}]", pattern.label());
-                let count = pattern
-                    .regex()
-                    .find_iter(&audit_text)
-                    .filter(|matched| !audit_allowlist.contains(matched.as_str()))
-                    .count();
-                if count > 0 {
-                    *audit_counts.entry(replacement.clone()).or_insert(0) += count;
-                }
-                audit_text = pattern
-                    .regex()
-                    .replace_all(&audit_text, |captures: &regex::Captures<'_>| {
-                        let matched = &captures[0];
-                        if audit_allowlist.contains(matched) {
-                            matched.to_string()
-                        } else {
-                            replacement.clone()
-                        }
-                    })
-                    .into_owned();
-            }
-        }
-    }
-
     // `obfuscate` handles `obfsck:ignore` markers itself, including the line
     // below a marker-only line, so the whole text can go through in one call.
     let redacted = obfuscator.obfuscate(text);
@@ -336,6 +292,8 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
     }
 
     if args.audit {
+        // Counts come from the redaction pass itself, so they match the output.
+        let audit_counts = obfuscator.redaction_counts();
         let total: usize = audit_counts.values().sum();
         eprintln!(
             "Audit report: {} pattern type(s), {} total match(es)",

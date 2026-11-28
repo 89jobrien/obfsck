@@ -92,6 +92,9 @@ pub struct AnalyzeRequest {
     priority: Option<String>,
     hostname: Option<String>,
     store: Option<bool>,
+    /// Include the original-to-token mapping in the response. Off by default,
+    /// because it holds the original IPs, users, hosts and paths.
+    show_mapping: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -296,6 +299,7 @@ async fn analyze_api(
     State(state): State<Arc<AppState>>,
     Json(payload): Json<AnalyzeRequest>,
 ) -> impl IntoResponse {
+    let show_mapping = payload.show_mapping.unwrap_or(false);
     let Some(alert_text) = payload.alert.clone().filter(|s| !s.is_empty()) else {
         return (
             StatusCode::BAD_REQUEST,
@@ -324,7 +328,7 @@ async fn analyze_api(
                 Json(json!({
                     "success": true,
                     "analysis": result.get("analysis").cloned().unwrap_or_else(|| json!({})),
-                    "obfuscation_mapping": result.get("obfuscation_mapping").cloned().unwrap_or_else(|| json!({})),
+                    "obfuscation_mapping": response_mapping(&result, show_mapping),
                 })),
             )
                 .into_response()
@@ -407,7 +411,13 @@ async fn analyze_page(
     }
 
     if let Err(e) = save_to_cache(
-        &state, &cache_key, &result, &output, &rule, &priority, &hostname,
+        &state.cache_dir,
+        &cache_key,
+        &result,
+        &output,
+        &rule,
+        &priority,
+        &hostname,
     ) {
         warn!(error = %e, cache_key = %cache_key, "Failed to save to cache");
     }
@@ -585,8 +595,20 @@ fn get_cached_analysis(state: &AppState, cache_key: &str) -> Result<Option<Cache
     Ok(Some(entry))
 }
 
+/// Returns the mapping for an API response. The mapping holds original values,
+/// so it is included only when the caller asked for it.
+fn response_mapping(result: &Value, include: bool) -> Value {
+    if !include {
+        return json!({});
+    }
+    result
+        .get("obfuscation_mapping")
+        .cloned()
+        .unwrap_or_else(|| json!({}))
+}
+
 fn save_to_cache(
-    state: &AppState,
+    cache_dir: &FsPath,
     cache_key: &str,
     result: &Value,
     original_output: &str,
@@ -595,7 +617,7 @@ fn save_to_cache(
     hostname: &str,
 ) -> Result<(), ApiError> {
     let key = CacheKey::new(cache_key)?;
-    let path = cache_file(&state.cache_dir, &key);
+    let path = cache_file(cache_dir, &key);
     let entry = CacheEntry {
         cache_key: cache_key.to_string(),
         timestamp: Utc::now().to_rfc3339(),
@@ -609,10 +631,9 @@ fn save_to_cache(
             .and_then(Value::as_str)
             .unwrap_or_default()
             .to_string(),
-        obfuscation_mapping: result
-            .get("obfuscation_mapping")
-            .cloned()
-            .unwrap_or_else(|| json!({})),
+        // Not stored: the mapping holds original IPs, users, hosts and paths,
+        // and a cache file outlives the request that made it.
+        obfuscation_mapping: json!({}),
         dedup_count: 1,
         last_seen: Utc::now().to_rfc3339(),
     };
@@ -825,5 +846,53 @@ mod tests {
     fn alert_analyzer_arc_is_send_static() {
         fn assert_send_static<T: Send + 'static>() {}
         assert_send_static::<Arc<AlertAnalyzer>>();
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod mapping_exposure_tests {
+    use super::*;
+
+    fn result_with_mapping() -> Value {
+        json!({
+            "analysis": {"summary": "example"},
+            "obfuscated_alert": {"output": "src=[IP-1]"},
+            "obfuscation_mapping": {
+                "ips": {"10.1.2.3": "[IP-1]"},
+                "users": {"alice": "[USER-1]"}
+            }
+        })
+    }
+
+    #[test]
+    fn response_omits_mapping_by_default() {
+        assert_eq!(response_mapping(&result_with_mapping(), false), json!({}));
+    }
+
+    #[test]
+    fn response_includes_mapping_when_requested() {
+        let body = response_mapping(&result_with_mapping(), true);
+        assert_eq!(body["ips"]["10.1.2.3"], "[IP-1]");
+    }
+
+    #[test]
+    fn cache_entry_never_stores_mapping() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let key = get_cache_key("src=10.1.2.3", "RuleA");
+        save_to_cache(
+            dir.path(),
+            &key,
+            &result_with_mapping(),
+            "src=[IP-1]",
+            "RuleA",
+            "High",
+            "host1",
+        )
+        .expect("save");
+        let path = cache_file(dir.path(), &CacheKey::new(&key).expect("key"));
+        let entry: Value =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("read")).expect("json");
+        assert_eq!(entry["obfuscation_mapping"], json!({}));
     }
 }

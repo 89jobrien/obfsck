@@ -1,0 +1,57 @@
+{"id": "anthropic-api-key", "kind": "secret", "level": "minimal", "group": "ai_apis", "text": "key={tok}", "secret": "{tok}", "vars": {"tok": "sk-ant-api03-{alnum:40}"}}
+{"id": "groq-api-key", "kind": "secret", "level": "minimal", "group": "ai_apis", "text": "GROQ_API_KEY={tok}", "secret": "{tok}", "vars": {"tok": "gsk_{alnum:52}"}}
+{"id": "huggingface-token", "kind": "secret", "level": "minimal", "group": "ai_apis", "text": "token {tok}", "secret": "{tok}", "vars": {"tok": "hf_{alnum:34}"}}
+{"id": "google-api-key", "kind": "secret", "level": "minimal", "group": "ai_apis", "text": "gkey={tok}", "secret": "{tok}", "vars": {"tok": "AIza{alnum:35}"}}
+{"id": "xai-api-key", "kind": "secret", "level": "minimal", "group": "ai_apis", "text": "XAI={tok}", "secret": "{tok}", "vars": {"tok": "xai-{alnum:80}"}}
+{"id": "aws-access-key", "kind": "secret", "level": "minimal", "group": "cloud", "text": "aws_key={tok}", "secret": "{tok}", "vars": {"tok": "AKIA{upper:16}"}}
+{"id": "digitalocean-pat", "kind": "secret", "level": "minimal", "group": "cloud", "text": "DO_TOKEN={tok}", "secret": "{tok}", "vars": {"tok": "dop_v1_{hex:64}"}}
+{"id": "vault-service-token", "kind": "secret", "level": "minimal", "group": "cloud", "text": "VAULT_TOKEN={tok}", "secret": "{tok}", "vars": {"tok": "hvs.{alnum:100}"}}
+{"id": "github-pat", "kind": "secret", "level": "minimal", "group": "version_control", "text": "remote https://x:{tok}", "secret": "{tok}", "vars": {"tok": "ghp_{alnum:36}"}}
+{"id": "gitlab-pat", "kind": "secret", "level": "minimal", "group": "version_control", "text": "GITLAB_TOKEN={tok}", "secret": "{tok}", "vars": {"tok": "glpat-{alnum:20}"}}
+{"id": "slack-bot-token", "kind": "secret", "level": "minimal", "group": "communication", "text": "SLACK={tok}", "secret": "{tok}", "vars": {"tok": "xoxb-{digits:12}-{digits:12}-{alnum:24}"}}
+{"id": "discord-webhook", "kind": "secret", "level": "minimal", "group": "communication", "text": "notify {tok}", "secret": "{tok}", "vars": {"tok": "https://discord.com/api/webhooks/{digits:18}/{alnum:68}"}}
+{"id": "telegram-bot-token", "kind": "secret", "level": "paranoid", "group": "communication", "text": "bot={tok}", "secret": "{tok}", "vars": {"tok": "{digits:9}:{alnum:35}"}}
+{"id": "stripe-secret-key", "kind": "secret", "level": "minimal", "group": "payments", "text": "STRIPE={tok}", "secret": "{tok}", "vars": {"tok": "sk_live_{alnum:24}"}}
+{"id": "twilio-account-sid", "kind": "secret", "level": "minimal", "group": "payments", "text": "sid={tok}", "secret": "{tok}", "vars": {"tok": "AC{hex:32}"}}
+{"id": "sendgrid-api-key", "kind": "secret", "level": "minimal", "group": "payments", "text": "sendgrid={tok}", "secret": "{tok}", "vars": {"tok": "SG.{alnum:22}.{alnum:43}"}}
+{"id": "shopify-access-token", "kind": "secret", "level": "minimal", "group": "payments", "text": "shop={tok}", "secret": "{tok}", "vars": {"tok": "shpat_{hex:32}"}}
+{"id": "postgres-uri", "kind": "secret", "level": "minimal", "group": "databases", "text": "postgres://app:{pw}@db.internal.example:5432/orders", "secret": "{pw}", "vars": {"pw": "{alnum:16}"}}
+{"id": "mongodb-uri", "kind": "secret", "level": "minimal", "group": "databases", "text": "mongodb+srv://svc:{pw}@cluster0.example.net/app", "secret": "{pw}", "vars": {"pw": "{alnum:16}"}}
+{"id": "redis-uri", "kind": "secret", "level": "minimal", "group": "databases", "text": "redis://:{pw}@cache.example:6379/0", "secret": "{pw}", "vars": {"pw": "{alnum:16}"}}
+{"id": "npm-token", "kind": "secret", "level": "minimal", "group": "package_managers", "text": "//registry.npmjs.org/:_authToken={tok}", "secret": "{tok}", "vars": {"tok": "npm_{alnum:36}"}}
+{"id": "pypi-token", "kind": "secret", "level": "minimal", "group": "package_managers", "text": "TWINE_PASSWORD={tok}", "secret": "{tok}", "vars": {"tok": "pypi-AgEIcHlwaS5vcmc{alnum:60}"}}
+{"id": "sentry-dsn", "kind": "secret", "level": "minimal", "group": "monitoring", "text": "https://{dk}@o123456.ingest.sentry.io/7654321", "secret": "{dk}", "vars": {"dk": "{hex:32}"}}
+{"id": "grafana-cloud-token", "kind": "secret", "level": "minimal", "group": "monitoring", "text": "GRAFANA={tok}", "secret": "{tok}", "vars": {"tok": "glc_{alnum:60}"}}
+{"id": "newrelic-user-key", "kind": "secret", "level": "minimal", "group": "monitoring", "text": "newrelic={tok}", "secret": "{tok}", "vars": {"tok": "NRAK-{upper:27}"}}
+{"id": "artifactory-key", "kind": "secret", "level": "minimal", "group": "ci_cd", "text": "ARTIFACTORY_KEY={tok}", "secret": "{tok}", "vars": {"tok": "AKCp{alnum:69}"}}
+{"id": "linear-api-key", "kind": "secret", "level": "minimal", "group": "saas", "text": "LINEAR={tok}", "secret": "{tok}", "vars": {"tok": "lin_api_{alnum:40}"}}
+{"id": "notion-token", "kind": "secret", "level": "minimal", "group": "saas", "text": "NOTION={tok}", "secret": "{tok}", "vars": {"tok": "ntn_{digits:11}{alnum:35}"}}
+{"id": "airtable-pat", "kind": "secret", "level": "minimal", "group": "saas", "text": "AIRTABLE={tok}", "secret": "{tok}", "vars": {"tok": "pat{alnum:14}.{hex:64}"}}
+{"id": "age-secret-key", "kind": "secret", "level": "minimal", "group": "infrastructure", "text": "age={tok}", "secret": "{tok}", "vars": {"tok": "AGE-SECRET-KEY-1{bech32:58}"}}
+{"id": "duffel-token", "kind": "secret", "level": "minimal", "group": "infrastructure", "text": "DUFFEL={tok}", "secret": "{tok}", "vars": {"tok": "duffel_live_{alnum:43}"}}
+{"id": "easypost-token", "kind": "secret", "level": "minimal", "group": "infrastructure", "text": "EASYPOST={tok}", "secret": "{tok}", "vars": {"tok": "EZAK{alnum:54}"}}
+{"id": "rsa-private-key-multiline", "kind": "secret", "level": "minimal", "group": "generic", "text": "{pem_begin}\n{l1}\n{l2}\n{l3}\n{pem_end}", "secret": "{l1}", "vars": {"l1": "{b64:64}", "l2": "{b64:64}", "l3": "{b64:64}"}}
+{"id": "jwt", "kind": "secret", "level": "minimal", "group": "generic", "text": "id_token={h}.{p}.{s}", "secret": "{p}", "vars": {"h": "ey{alnum:20}", "p": "ey{alnum:20}", "s": "{alnum:30}"}}
+{"id": "basic-auth-header", "kind": "secret", "level": "minimal", "group": "generic", "text": "Authorization: Basic {b}", "secret": "{b}", "vars": {"b": "{b64:24}"}}
+{"id": "ssn", "kind": "pii", "level": "standard", "group": "pii", "text": "applicant ssn {ssn} on file", "secret": "{ssn}", "vars": {"ssn": "1{digits:2}-4{digits:1}-5{digits:3}"}}
+{"id": "credit-card", "kind": "pii", "level": "standard", "group": "pii", "text": "card {card} declined", "secret": "{card}", "vars": {"card": "4{digits:3} {digits:4} {digits:4} {digits:4}"}}
+{"id": "credit-card-compact", "kind": "pii", "level": "standard", "group": "pii", "text": "card {card} declined", "secret": "{card}", "vars": {"card": "4{digits:15}"}}
+{"id": "phone-us", "kind": "pii", "level": "standard", "group": "pii", "text": "callback {phone} requested", "secret": "{phone}", "vars": {"phone": "({digits:3}) {digits:3}-{digits:4}"}}
+{"id": "iban", "kind": "pii", "level": "paranoid", "group": "pii", "text": "pay to {iban} today", "secret": "{iban}", "vars": {"iban": "GB82WEST{digits:14}"}}
+{"id": "aws-secret-key", "kind": "secret", "level": "paranoid", "group": "paranoid", "text": "aws_secret_access_key = {tok}", "secret": "{tok}", "vars": {"tok": "wJ{alnum:38}"}}
+{"id": "ipv4-public", "kind": "pii", "level": "standard", "group": "structural", "text": "peer 203.0.113.7 connected", "secret": "203.0.113.7"}
+{"id": "email", "kind": "pii", "level": "standard", "group": "structural", "text": "notify ops@corp-example.com on failure", "secret": "ops@corp-example.com"}
+{"id": "username", "kind": "pii", "level": "standard", "group": "structural", "text": "session user=svc-deploy started", "secret": "svc-deploy"}
+{"id": "hostname-paranoid", "kind": "pii", "level": "paranoid", "group": "structural", "text": "scheduled on web-01.corp.example", "secret": "web-01.corp.example"}
+{"id": "clean-01", "kind": "clean", "level": "minimal", "group": "none", "text": "2026-11-28T10:00:00Z INFO request completed status=200 duration_ms=12", "secret": ""}
+{"id": "clean-02", "kind": "clean", "level": "minimal", "group": "none", "text": "service=checkout-api region=eu-west-1 msg=\"cache warm\" items=42", "secret": ""}
+{"id": "clean-03", "kind": "clean", "level": "minimal", "group": "none", "text": "retrying job build-4411 in 5s (attempt 2 of 5)", "secret": ""}
+{"id": "clean-04", "kind": "clean", "level": "minimal", "group": "none", "text": "GET /api/v1/orders?limit=50 200 OK", "secret": ""}
+{"id": "clean-05", "kind": "clean", "level": "minimal", "group": "none", "text": "migration 20261101_add_index applied in 340ms", "secret": ""}
+{"id": "clean-06", "kind": "clean", "level": "minimal", "group": "none", "text": "pod restarted: reason=OOMKilled exit_code=137", "secret": ""}
+{"id": "clean-07", "kind": "clean", "level": "minimal", "group": "none", "text": "build succeeded: 214 tests passed, 0 failed", "secret": ""}
+{"id": "clean-08", "kind": "clean", "level": "minimal", "group": "none", "text": "config reloaded from /etc/app/config.yaml", "secret": ""}
+{"id": "clean-09", "kind": "clean", "level": "minimal", "group": "none", "text": "TLS handshake complete protocol=TLSv1.3 cipher=TLS_AES_128_GCM_SHA256", "secret": ""}
+{"id": "clean-10", "kind": "clean", "level": "minimal", "group": "none", "text": "queue depth=0 consumers=3 lag_seconds=0.4", "secret": ""}
+{"id": "clean-11", "kind": "clean", "level": "minimal", "group": "none", "text": "merged commit 3f2a9c1d8e7b6a5f4e3d2c1b0a9f8e7d6c5b4a39 into main", "secret": ""}
+{"id": "clean-12", "kind": "clean", "level": "minimal", "group": "none", "text": "image digest sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08 pulled", "secret": ""}

@@ -175,6 +175,10 @@ just probe-pii-standard     # assert PII IS redacted at standard
 just probe-paranoid         # assert paranoid_only patterns fire only at paranoid
 ```
 
+Recall and false-positive rate across levels come from the labeled corpus:
+`cargo test --test redaction_corpus -- --nocapture`. Its baseline lives in
+`tests/fixtures/redaction_corpus_baseline.json`; the test fails if either number gets worse.
+
 **`just` preferred over `mise run`** — has additional recipes (`audit-levels`, `probe-*`,
 `test-golden`, `update-goldens`, `redact-stdin`). Run `just --list` to see all.
 

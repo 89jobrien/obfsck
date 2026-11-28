@@ -95,8 +95,11 @@ obfsck redact input.txt --level paranoid   # + paths, hostnames, high-entropy
 <span class="cmt"># Audit mode — report findings to stderr while writing redacted output</span>
 obfsck redact input.txt --audit
 
-<span class="cmt"># Custom secrets config (REPLACES the bundled pattern set)</span>
+<span class="cmt"># Custom secrets config (ADDS to the bundled pattern set)</span>
 obfsck redact input.txt --config ~/.config/obfsck/secrets.yaml
+
+<span class="cmt"># Use only the custom config, dropping the bundled patterns</span>
+obfsck redact input.txt --config ~/.config/obfsck/secrets.yaml --replace-patterns
 </pre>
 </div>
 
@@ -246,15 +249,18 @@ supports:</p>
         paranoid_only: false  # true = only fires at paranoid
 </code></pre>
 <p>Lookup order: <code>--config</code> flag -&gt; <code>~/.config/obfsck/secrets.yaml</code> -&gt;
-bundled config. The selected YAML <strong>replaces</strong> the bundled pattern
-set; it is not merged on top of it. <code>Obfuscator::with_pattern_set</code> is
-documented as &ldquo;Replaces the bundled secret patterns used by this
-obfuscator.&rdquo;</p>
-<p class="note">This is a replacement, not an overlay. Verified: with a custom
-config that defines a single unrelated pattern, <code>aws_key=AKIA…</code> is
-passed through unredacted, whereas with the bundled config it becomes
-<code>[REDACTED-AWS-KEY]</code>. If you supply a custom config, re-declare every
-pattern you still want.</p>
+bundled config. The selected YAML is <strong>merged over</strong> the bundled
+pattern set: its patterns are added, and a pattern with the same name as a
+bundled one replaces it. A group in the YAML sets that group&rsquo;s
+<code>enabled</code> and <code>min_level</code>, so you can turn a bundled group
+off. Pass <code>--replace-patterns</code> to use only the YAML.
+<code>Obfuscator::with_pattern_set</code> is still a replacement, as its
+documentation says.</p>
+<p class="note">A config that defines only an unrelated pattern no longer drops
+the bundled ones: with <code>--config</code> pointing at a file that defines a
+single <code>internal_token</code> pattern, <code>aws_key=AKIA…</code> is still
+redacted as <code>[REDACTED-AWS-KEY]</code>. Use <code>--replace-patterns</code>
+only when you want the bundled set gone.</p>
 
         <h3 id="public-api">Public API</h3>
 <pre><code>use obfsck::{obfuscate_text, ObfuscationLevel, Obfuscator};

@@ -566,3 +566,35 @@ fn multi_line_pem_block_is_redacted() {
         "{stdout}"
     );
 }
+
+/// #56: --audit counts equal the replacements in the output. Suppressed lines
+/// add nothing, and allowlisted matches are not counted.
+#[test]
+fn audit_counts_match_output_replacements() {
+    let input =
+        "AKIAABCDEFGHIJKLMNOP\nAKIAZYXWVUTSRQPONMLK\nAKIAQQQQQQQQQQQQQQQQ // obfsck:ignore\n";
+    let out = run_redact_stdin_args(input, &["--audit"]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(stdout.matches("[REDACTED-").count(), 2, "{stdout}");
+    assert!(
+        stderr.contains("Audit report: 1 pattern type(s), 2 total match(es)"),
+        "{stderr}"
+    );
+}
+
+/// #56: an allowlisted match is neither redacted nor counted.
+#[test]
+fn audit_does_not_count_allowlisted_matches() {
+    let input = "AKIAABCDEFGHIJKLMNOP\n";
+    let out = run_redact_stdin_args(input, &["--audit", "--allowlist", "AKIAABCDEFGHIJKLMNOP"]);
+    assert!(out.status.success());
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stdout.contains("AKIAABCDEFGHIJKLMNOP"), "{stdout}");
+    assert!(
+        stderr.contains("Audit report: 0 pattern type(s), 0 total match(es)"),
+        "{stderr}"
+    );
+}

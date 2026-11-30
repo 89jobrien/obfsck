@@ -166,10 +166,14 @@ pub fn run_from_args(args: ObfsckArgs) -> Result<i32> {
 
 /// Run redaction using already-parsed command arguments.
 pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
-    let mut level = ObfuscationLevel::parse(&args.level).unwrap_or_else(|| {
-        eprintln!("Unknown level '{}', using minimal", args.level);
-        ObfuscationLevel::Minimal
-    });
+    // An unknown level must not fall back to a weaker one: the caller asked for
+    // a specific amount of redaction, and silently giving less is a leak.
+    let mut level = ObfuscationLevel::parse(&args.level).ok_or_else(|| {
+        miette::miette!(
+            "unknown level '{}': expected minimal, standard, or paranoid",
+            args.level
+        )
+    })?;
 
     let model_ingress = args.policy == RedactionPolicy::ModelIngress;
     let yaml = if model_ingress {

@@ -535,3 +535,13 @@ fn pii_on_default_redacts_pii_at_standard() {
         "--pii on: SSN not redacted at standard: {stdout}"
     );
 }
+
+/// #53: an unknown --level must fail rather than silently redact less.
+#[test]
+fn unknown_level_exits_nonzero_without_output() {
+    let out = run_redact_stdin_args("plain text\n", &["--level", "bogus"]);
+    assert!(!out.status.success(), "unknown level should fail");
+    assert!(out.stdout.is_empty(), "no output on bad level");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("unknown level 'bogus'"), "{stderr}");
+}

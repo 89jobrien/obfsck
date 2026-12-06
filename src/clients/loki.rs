@@ -3,10 +3,11 @@
 use super::client_utils::{from_loki_timestamp_ns, parse_alert_value, with_metadata};
 use super::http::BlockingHttp;
 use super::{LogClient, Result};
-use chrono::{DateTime, Utc};
+use crate::timeutil::now_utc;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
+use time::OffsetDateTime;
 use tracing::{info, instrument};
 
 #[derive(Debug)]
@@ -48,19 +49,16 @@ impl LogClient for LokiClient {
     fn query_range(
         &self,
         query: &str,
-        start: DateTime<Utc>,
-        end: DateTime<Utc>,
+        start: OffsetDateTime,
+        end: OffsetDateTime,
         limit: usize,
     ) -> Result<Vec<Value>> {
         let data: LokiQueryResponse = self.http.get_json(
             "/loki/api/v1/query_range",
             &[
                 ("query", query.to_string()),
-                (
-                    "start",
-                    start.timestamp_nanos_opt().unwrap_or(0).to_string(),
-                ),
-                ("end", end.timestamp_nanos_opt().unwrap_or(0).to_string()),
+                ("start", start.unix_timestamp_nanos().to_string()),
+                ("end", end.unix_timestamp_nanos().to_string()),
                 ("limit", limit.to_string()),
             ],
         )?;
@@ -88,12 +86,11 @@ impl LogClient for LokiClient {
         &self,
         labels: &HashMap<String, String>,
         log_line: &str,
-        timestamp: Option<DateTime<Utc>>,
+        timestamp: Option<OffsetDateTime>,
     ) -> Result<()> {
         let ts_ns = timestamp
-            .unwrap_or_else(Utc::now)
-            .timestamp_nanos_opt()
-            .unwrap_or(0)
+            .unwrap_or_else(now_utc)
+            .unix_timestamp_nanos()
             .to_string();
 
         let payload = json!({

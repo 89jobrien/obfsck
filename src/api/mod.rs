@@ -1,12 +1,12 @@
 //! Serves alert analysis, health, history, and cached-result endpoints with Axum.
 
 use crate::analyzer::{AlertAnalyzer, AnalyzerError, load_config};
+use crate::timeutil::{display_utc_now, now_utc, parse_rfc3339_utc, to_rfc3339};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
 use miette::Diagnostic;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -288,7 +288,7 @@ async fn health_all(
         "status": overall,
         "stack": stack,
         "services": results,
-        "checked_at": Utc::now().to_rfc3339(),
+        "checked_at": to_rfc3339(now_utc()),
     }))
 }
 
@@ -358,7 +358,7 @@ async fn analyze_page(
             obfuscation_mapping: &json!({}),
             show_mapping,
             cached: false,
-            timestamp: &Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+            timestamp: &display_utc_now(),
         }));
     }
 
@@ -393,7 +393,7 @@ async fn analyze_page(
                 obfuscation_mapping: &json!({}),
                 show_mapping,
                 cached: false,
-                timestamp: &Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+                timestamp: &display_utc_now(),
             }));
         }
     };
@@ -431,7 +431,7 @@ async fn analyze_page(
         obfuscation_mapping: &mapping,
         show_mapping,
         cached: false,
-        timestamp: &Utc::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+        timestamp: &display_utc_now(),
     }))
 }
 
@@ -528,7 +528,7 @@ fn build_alert(output: String, rule: String, priority: String, hostname: String)
             "hostname": hostname,
             "source": "syscall"
         },
-        "_timestamp": Utc::now().to_rfc3339(),
+        "_timestamp": to_rfc3339(now_utc()),
     })
 }
 
@@ -569,10 +569,8 @@ fn get_cached_analysis(state: &AppState, cache_key: &str) -> Result<Option<Cache
     };
     let entry: CacheEntry = serde_json::from_str(&text)?;
 
-    if let Ok(ts) = DateTime::parse_from_rfc3339(&entry.timestamp) {
-        let age = Utc::now()
-            .signed_duration_since(ts.with_timezone(&Utc))
-            .num_seconds();
+    if let Some(ts) = parse_rfc3339_utc(&entry.timestamp) {
+        let age = (now_utc() - ts).whole_seconds();
         if age > state.cache_ttl_secs {
             return Ok(None);
         }
@@ -598,7 +596,7 @@ fn save_to_cache(
     let path = cache_file(&state.cache_dir, &key);
     let entry = CacheEntry {
         cache_key: cache_key.to_string(),
-        timestamp: Utc::now().to_rfc3339(),
+        timestamp: to_rfc3339(now_utc()),
         original_output: original_output.to_string(),
         rule: rule.to_string(),
         priority: priority.to_string(),
@@ -614,7 +612,7 @@ fn save_to_cache(
             .cloned()
             .unwrap_or_else(|| json!({})),
         dedup_count: 1,
-        last_seen: Utc::now().to_rfc3339(),
+        last_seen: to_rfc3339(now_utc()),
     };
 
     fs::write(path, serde_json::to_string_pretty(&entry)?)?;

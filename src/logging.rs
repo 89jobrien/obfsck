@@ -69,10 +69,7 @@ pub fn init(default_filter: &str) {
             // File logging enabled - use layered approach for both stdout and files
             let file_appender = tracing_appender::rolling::never(
                 dir,
-                format!(
-                    "obfsck-{}.log",
-                    chrono::Local::now().format("%Y-%m-%d-%H-%M-%S")
-                ),
+                format!("obfsck-{}.log", crate::timeutil::local_file_stamp()),
             );
             let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
 

@@ -28,6 +28,8 @@ pub mod schema;
 #[cfg(feature = "analyzer")]
 mod session_scan;
 #[cfg(feature = "analyzer")]
+mod timeutil;
+#[cfg(feature = "analyzer")]
 mod validate;
 
 pub mod adapters;

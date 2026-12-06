@@ -3,9 +3,10 @@
 use super::client_utils::{from_rfc3339_or_now, parse_alert_value, with_metadata};
 use super::http::BlockingHttp;
 use super::{LogClient, Result};
-use chrono::{DateTime, Utc};
+use crate::timeutil::{now_utc, to_rfc3339, to_utc_query_timestamp};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
+use time::OffsetDateTime;
 use tracing::{info, instrument, warn};
 
 #[derive(Debug)]
@@ -28,16 +29,16 @@ impl LogClient for VictoriaLogsClient {
     fn query_range(
         &self,
         query: &str,
-        start: DateTime<Utc>,
-        end: DateTime<Utc>,
+        start: OffsetDateTime,
+        end: OffsetDateTime,
         limit: usize,
     ) -> Result<Vec<Value>> {
         let body = self.http.get_bytes(
             "/select/logsql/query",
             &[
                 ("query", query.to_string()),
-                ("start", start.format("%Y-%m-%dT%H:%M:%SZ").to_string()),
-                ("end", end.format("%Y-%m-%dT%H:%M:%SZ").to_string()),
+                ("start", to_utc_query_timestamp(start)),
+                ("end", to_utc_query_timestamp(end)),
                 ("limit", limit.to_string()),
             ],
         )?;
@@ -87,13 +88,13 @@ impl LogClient for VictoriaLogsClient {
         &self,
         labels: &HashMap<String, String>,
         log_line: &str,
-        timestamp: Option<DateTime<Utc>>,
+        timestamp: Option<OffsetDateTime>,
     ) -> Result<()> {
         let mut entry = Map::new();
         entry.insert("_msg".to_string(), Value::String(log_line.to_string()));
         entry.insert(
             "_time".to_string(),
-            Value::String(timestamp.unwrap_or_else(Utc::now).to_rfc3339()),
+            Value::String(to_rfc3339(timestamp.unwrap_or_else(now_utc))),
         );
         for (k, v) in labels {
             entry.insert(k.clone(), Value::String(v.clone()));

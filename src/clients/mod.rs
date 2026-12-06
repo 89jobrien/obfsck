@@ -1,9 +1,9 @@
 //! Defines the log-backend interface and exports Loki and VictoriaLogs adapters.
 
 use crate::analyzer::AnalyzerError;
-use chrono::{DateTime, Utc};
 use serde_json::Value;
 use std::collections::HashMap;
+use time::OffsetDateTime;
 
 mod client_utils;
 mod http;
@@ -20,8 +20,8 @@ pub trait LogClient: Send + Sync + std::fmt::Debug {
     fn query_range(
         &self,
         query: &str,
-        start: DateTime<Utc>,
-        end: DateTime<Utc>,
+        start: OffsetDateTime,
+        end: OffsetDateTime,
         limit: usize,
     ) -> Result<Vec<Value>>;
 
@@ -30,6 +30,6 @@ pub trait LogClient: Send + Sync + std::fmt::Debug {
         &self,
         labels: &HashMap<String, String>,
         log_line: &str,
-        timestamp: Option<DateTime<Utc>>,
+        timestamp: Option<OffsetDateTime>,
     ) -> Result<()>;
 }

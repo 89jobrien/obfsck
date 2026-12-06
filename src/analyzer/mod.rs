@@ -2,8 +2,8 @@
 
 use crate::clients::{LogClient, LokiClient, VictoriaLogsClient};
 use crate::schema::AnalysisOutput;
+use crate::timeutil::{now_utc, parse_rfc3339_utc, to_rfc3339};
 use crate::{ObfuscationLevel, obfuscate_alert, obfuscate_text};
-use chrono::{DateTime, Utc};
 use miette::Diagnostic;
 use serde_json::{Value, json};
 use simplify_baml::{BamlSchema, FieldType, IR, parse_llm_response_with_ir};
@@ -192,7 +192,7 @@ impl AlertAnalyzer {
         limit: usize,
     ) -> Result<Vec<Value>> {
         let delta = parse_last(last)?;
-        let end = Utc::now();
+        let end = now_utc();
         let start = end - delta;
 
         // TODO(roadmap-query): Accept safe user-configurable query templates and label filters.
@@ -208,7 +208,7 @@ impl AlertAnalyzer {
             "{source=\"syscall\"}".to_string()
         };
 
-        info!(query = %query, start = %start.to_rfc3339(), end = %end.to_rfc3339(), "Querying logs");
+        info!(query = %query, start = %to_rfc3339(start), end = %to_rfc3339(end), "Querying logs");
         let alerts = self.log_client.query_range(&query, start, end, limit)?;
         info!(count = alerts.len(), "Fetched alerts successfully");
         Ok(alerts)
@@ -375,8 +375,7 @@ impl AlertAnalyzer {
         let timestamp = original
             .get("_timestamp")
             .and_then(Value::as_str)
-            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-            .map(|d| d.with_timezone(&Utc));
+            .and_then(parse_rfc3339_utc);
 
         let enriched_entry = json!({
             "timestamp": original.get("_timestamp").cloned().unwrap_or(Value::String(String::new())),

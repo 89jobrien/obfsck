@@ -7,4 +7,7 @@ patterns = [
     # throughout demo/examples/*.yaml and demo/demo.py as a deterministic
     # secret-detection fixture — not a real credential.
     "AKIAIOSFODNN7EXAMPLE",
+    # Cargo.lock source URL for the crates.io index; not a secret. Inline
+    # markers cannot go in a lock file, so it is allowlisted here.
+    "registry+https://github.com/rust-lang/crates.io-index",
 ]

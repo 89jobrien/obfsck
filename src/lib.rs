@@ -873,6 +873,8 @@ pub mod yaml_config {
 
     #[derive(Debug, Deserialize)]
     pub struct SecretsConfig {
+        // Optional so an overlay file can add only `custom` patterns.
+        #[serde(default)]
         pub groups: IndexMap<String, Group>,
         #[serde(default)]
         pub custom: Vec<PatternDef>,

@@ -5,7 +5,7 @@ use crate::{Allowlist, ObfuscationLevel, Obfuscator, PatternSet, suppression};
 use clap::{Parser, Subcommand, ValueEnum};
 use miette::{Context, IntoDiagnostic, Result};
 use std::collections::HashMap;
-use std::io::{self, BufRead, BufReader, BufWriter, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::PathBuf;
 
 pub(crate) static BUNDLED_CONFIG: &str = include_str!("../config/secrets.yaml");
@@ -273,26 +273,31 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
     // Audit counts accumulated across all lines.
     let mut audit_counts: HashMap<String, usize> = HashMap::new();
 
-    let reader = open_reader(args.input.as_deref())?;
+    let mut reader = open_reader(args.input.as_deref())?;
     let writer = open_writer(args.output.as_deref())?;
     let mut writer = BufWriter::new(writer);
 
-    // `obfuscate` is handed one line at a time here, so it cannot see the line
-    // above on its own. The tracker carries an `obfsck:ignore` marker down to
-    // the line it precedes.
-    let mut tracker = suppression::SuppressionTracker::default();
+    // Read the whole input before redacting. A secret pattern that spans lines
+    // (a PEM key block, for example) can only match when its lines are seen
+    // together, so a line-at-a-time pass would let such a secret through. The
+    // cost is memory proportional to the input size.
+    let mut bytes = Vec::new();
+    reader
+        .read_to_end(&mut bytes)
+        .into_diagnostic()
+        .wrap_err("failed to read input")?;
+    let text = decode_input(&bytes)?;
 
-    for (line_no, line) in reader.lines().enumerate() {
-        let line = line
-            .into_diagnostic()
-            .wrap_err_with(|| format!("failed to read input at line {}", line_no + 1))?;
-
-        // Capture this before the audit block, which must also stand down for
-        // suppressed lines: a line marked as fixture data is not a finding.
-        let suppressed = tracker.is_suppressed(&line);
-
-        if args.audit && !suppressed {
-            let mut audit_text = line.clone();
+    if args.audit {
+        // Audit still runs line by line. #56 tracks deriving these counts from
+        // the redaction pass instead.
+        let mut tracker = suppression::SuppressionTracker::default();
+        for line in text.lines() {
+            // A line marked as fixture data is not a finding.
+            if tracker.is_suppressed(line) {
+                continue;
+            }
+            let mut audit_text = line.to_string();
             for pattern in pattern_set.patterns() {
                 if !pattern.applies_at(level, pii_enabled) {
                     continue;
@@ -319,14 +324,13 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
                     .into_owned();
             }
         }
+    }
 
-        let out = if suppressed {
-            line
-        } else {
-            obfuscator.obfuscate(&line)
-        };
-
-        writeln!(writer, "{out}")
+    // `obfuscate` handles `obfsck:ignore` markers itself, including the line
+    // below a marker-only line, so the whole text can go through in one call.
+    let redacted = obfuscator.obfuscate(text);
+    for line in redacted.lines() {
+        writeln!(writer, "{line}")
             .into_diagnostic()
             .wrap_err("failed to write output")?;
     }
@@ -346,6 +350,16 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Checks that the input is UTF-8. On failure the error names the line where
+/// the invalid bytes start, which the caller can use to locate the problem.
+fn decode_input(bytes: &[u8]) -> Result<&str> {
+    std::str::from_utf8(bytes).map_err(|err| {
+        let valid_up_to = err.valid_up_to();
+        let line = bytes[..valid_up_to].iter().filter(|&&b| b == b'\n').count() + 1;
+        miette::miette!("failed to read input at line {line}: {err}")
+    })
 }
 
 fn open_reader(path: Option<&std::path::Path>) -> Result<Box<dyn BufRead>> {

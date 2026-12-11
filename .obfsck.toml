@@ -7,4 +7,7 @@ patterns = [
     # throughout demo/examples/*.yaml and demo/demo.py as a deterministic
     # secret-detection fixture — not a real credential.
     "AKIAIOSFODNN7EXAMPLE",
+    # Tavily-shaped fake token used as a redaction fixture in src/hook.rs
+    # tests (tvly-EXAMPLE… is a placeholder, not a real API key).
+    "tvly-EXAMPLE0123456789abcdef",
 ]

@@ -74,7 +74,6 @@ pub struct AppState {
 struct CacheEntry {
     cache_key: String,
     timestamp: String,
-    original_output: String,
     rule: String,
     priority: String,
     hostname: String,
@@ -414,7 +413,6 @@ async fn analyze_page(
         &state.cache_dir,
         &cache_key,
         &result,
-        &output,
         &rule,
         &priority,
         &hostname,
@@ -488,7 +486,8 @@ async fn history_detail(
         Ok(Some(cached)) => Html(render_analysis_html(&AnalysisPageView {
             error: None,
             analysis: &cached.analysis,
-            original_output: &cached.original_output,
+            // Not stored: the original alert text is never written to the cache.
+            original_output: "",
             obfuscated_output: &cached.obfuscated_output,
             obfuscation_mapping: &cached.obfuscation_mapping,
             show_mapping: false,
@@ -611,7 +610,6 @@ fn save_to_cache(
     cache_dir: &FsPath,
     cache_key: &str,
     result: &Value,
-    original_output: &str,
     rule: &str,
     priority: &str,
     hostname: &str,
@@ -621,7 +619,6 @@ fn save_to_cache(
     let entry = CacheEntry {
         cache_key: cache_key.to_string(),
         timestamp: Utc::now().to_rfc3339(),
-        original_output: original_output.to_string(),
         rule: rule.to_string(),
         priority: priority.to_string(),
         hostname: hostname.to_string(),
@@ -884,7 +881,6 @@ mod mapping_exposure_tests {
             dir.path(),
             &key,
             &result_with_mapping(),
-            "src=[IP-1]",
             "RuleA",
             "High",
             "host1",
@@ -894,5 +890,86 @@ mod mapping_exposure_tests {
         let entry: Value =
             serde_json::from_str(&std::fs::read_to_string(path).expect("read")).expect("json");
         assert_eq!(entry["obfuscation_mapping"], json!({}));
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod raw_alert_storage_tests {
+    use super::*;
+    use render::render_analysis_html;
+
+    #[test]
+    fn cache_file_never_contains_raw_alert_text() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let raw = "sshd session user=alice src=10.9.8.7 token=RAW-MARKER-VALUE";
+        let obfuscated = "sshd session user=[USER-1] src=[IP-1] token=[REDACTED-GENERIC]";
+        let key = get_cache_key(raw, "RuleA");
+        save_to_cache(
+            dir.path(),
+            &key,
+            &json!({
+                "analysis": {"summary": "example"},
+                "obfuscated_alert": {"output": obfuscated},
+                "obfuscation_mapping": {}
+            }),
+            "RuleA",
+            "High",
+            "host1",
+        )
+        .expect("save");
+        let path = cache_file(dir.path(), &CacheKey::new(&key).expect("key"));
+        let text = std::fs::read_to_string(path).expect("read");
+        for secret in ["alice", "10.9.8.7", "RAW-MARKER-VALUE"] {
+            assert!(
+                !text.contains(secret),
+                "raw value {secret} was stored: {text}"
+            );
+        }
+        assert!(
+            text.contains("[USER-1]"),
+            "obfuscated output should be stored"
+        );
+    }
+
+    #[test]
+    fn existing_entries_with_original_output_still_load() {
+        // Entries written before this change still hold original_output. They
+        // must keep loading, and the field is ignored.
+        let old = json!({
+            "cache_key": "abc",
+            "timestamp": Utc::now().to_rfc3339(),
+            "original_output": "user=alice src=10.9.8.7",
+            "rule": "RuleA",
+            "priority": "High",
+            "hostname": "host1",
+            "analysis": {},
+            "obfuscated_output": "user=[USER-1]",
+            "obfuscation_mapping": {},
+            "dedup_count": 1,
+            "last_seen": Utc::now().to_rfc3339()
+        });
+        let entry: CacheEntry = serde_json::from_value(old).expect("old entry parses");
+        assert_eq!(entry.obfuscated_output, "user=[USER-1]");
+    }
+
+    #[test]
+    fn history_view_omits_original_alert_section() {
+        let html = render_analysis_html(&AnalysisPageView {
+            error: None,
+            analysis: &json!({}),
+            original_output: "",
+            obfuscated_output: "user=[USER-1] src=[IP-1]",
+            obfuscation_mapping: &json!({}),
+            show_mapping: false,
+            cached: true,
+            timestamp: "2026-11-28 10:00:00",
+        });
+        assert!(!html.contains("Original Alert"), "original section shown");
+        assert!(
+            html.contains("What Was Sent to AI"),
+            "obfuscated section missing"
+        );
+        assert!(html.contains("user=[USER-1]"));
     }
 }

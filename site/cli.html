@@ -65,6 +65,7 @@ Arguments:
 Options:
   -o, --output &lt;OUTPUT&gt;        Write redacted output to this file instead of stdout
   -l, --level &lt;LEVEL&gt;          Obfuscation level: minimal, standard, paranoid [default: minimal]
+      --policy &lt;POLICY&gt;        Redaction policy. Model-ingress uses only bundled patterns and ignores allowlists [default: default] [possible values: default, model-ingress]
   -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config
       --audit                  Print a per-pattern match report to stderr. Output is still written to stdout
       --profile &lt;PROFILE&gt;      Preset profile: default, pii, full, paranoid [default: default]
@@ -147,6 +148,7 @@ Arguments:
 Options:
   -o, --output &lt;OUTPUT&gt;        Write redacted output to this file instead of stdout
   -l, --level &lt;LEVEL&gt;          Obfuscation level: minimal, standard, paranoid [default: minimal]
+      --policy &lt;POLICY&gt;        Redaction policy. Model-ingress uses only bundled patterns and ignores allowlists [default: default] [possible values: default, model-ingress]
   -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config
       --audit                  Print a per-pattern match report to stderr. Output is still written to stdout
       --profile &lt;PROFILE&gt;      Preset profile: default, pii, full, paranoid [default: default]

@@ -70,10 +70,11 @@ feature-depth = 1
 # A list of advisory IDs to ignore. Note that ignored advisories will still
 # output a note when they are encountered.
 ignore = [
-    #"RUSTSEC-0000-0000",
-    #{ id = "RUSTSEC-0000-0000", reason = "you can specify a reason the advisory is ignored" },
-    #"a-crate-that-is-yanked@0.1.1", # you can also ignore yanked crate versions if you wish
-    #{ crate = "a-crate-that-is-yanked@0.1.1", reason = "you can specify why you are ignoring the yanked crate" },
+    # Unmaintained advisories with no patched release; revisit when the
+    # carrying crates migrate off these dependencies.
+    { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml unmaintained; pulled by deprecated serde_yaml, migration tracked separately" },
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils unmaintained; transitive via futures crates, no patched release" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained (all versions affected); migration to jiff tracked separately" },
 ]
 # If this is true, then cargo deny will use the git executable to fetch advisory database.
 # If this is false, then it uses a built-in git library.

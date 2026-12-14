@@ -3,6 +3,7 @@ name = "obfsck"
 version = "0.2.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
+description = "Redacts secrets and PII from log lines and structured text"
 
 [dependencies]
 glob-match = "0.2"

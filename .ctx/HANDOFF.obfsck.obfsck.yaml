@@ -1,6 +1,6 @@
 project: obfsck
 id: obfsck
-updated: 2026-09-17
+updated: '20261215.222830'
 items:
 - id: t5
   name: authorize-before-protected-context-lookup
@@ -22,19 +22,39 @@ items:
   - date: 2026-09-17
     type: blocker
     note: Central filtering Tasks 1-23 are not complete; t24 incorrectly points to the unrelated completed CLI t23 after task-ID collision
-- id: uncommitted-work
-  name: uncommitted-work
+- id: obfsck-1
+  name: fix-release-workflow-musl-build
   priority: P1
   status: open
-  title: Uncommitted changes (2 files)
-  description: |-
-    Working tree has uncommitted changes:
-    .ctx/HANDOFF.md
-    .ctx/HANDOFF.obfsck.obfsck.yaml
+  title: Fix Release workflow binary build failure
+  description: Tag runs for v0.2.0 (49399785034, 2026-12-14) and v0.1.0 (2026-04-23) both failed in Build aarch64-unknown-linux-musl under cross (openssl-sys 0.9.118 build error, exit 101); no binary GitHub release was produced either time. crates.io publish is manual and unaffected.
   files:
-  - .ctx/HANDOFF.md
-  - .ctx/HANDOFF.obfsck.obfsck.yaml
+  - .github/workflows/release.yml
+  extra:
+  - date: '20261215.222830'
+    type: discovery
+    note: Release run 49399785034 failed at the aarch64 musl build; check x86_64 job status when diagnosing.
+- id: obfsck-2
+  name: investigate-nightly-workflow-failures
+  priority: P2
+  status: open
+  title: Investigate failing Nightly workflow on main
+  description: Nightly workflow failing on main HEAD 7a27f8d (runs 2026-12-12, 2026-12-13, 2026-12-14) while ci.yml is green; determine cause and fix or adjust the schedule.
+  files:
+  - .github/workflows/nightly.yml
+- id: obfsck-3
+  name: reconcile-develop-main-divergence
+  priority: P2
+  status: open
+  title: Reconcile develop/main divergence before next release
+  description: develop carries f2538bc and 1baa6d5 (RustSec advisory fix) not in main; main advanced via PRs #63-#66 and #73 (088c329). Local develop working tree also has extensive uncommitted changes (new src/hook.rs, cli/lib edits, config and fixture edits). Promote or cherry-pick the develop commits to main and commit or discard the WIP before the next publish.
 log:
+- date: '20261215.222830'
+  session: 2
+  summary: Published obfsck 0.2.0 to crates.io (manifest description fix PR #73 merged, tagged v0.2.0); downstream slash switched to registry dep (slash 0.3.1)
+  commits:
+  - sha: 53fb6ca
+    branch: main
 - date: '20260917.131959'
   summary: done=21 running=0 pending=21 blocked=2
   commits:

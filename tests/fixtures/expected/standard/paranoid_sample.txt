@@ -14,7 +14,7 @@ AZURE_CLIENT_SECRET=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh
 HEROKU_API_KEY=[CONTAINER-2]
 
 # Structural patterns that only fire at paranoid
-Reading config from /home/[USER-1]/.config/myapp/config.json
+Reading config from /home/alice/.config/myapp/config.json
 Resolved prod-db-01.internal.example.com
 session_id=aB3kL9mNpQrStUvWxYzAbCdEfGhIjKlMnOpQrStUv
 

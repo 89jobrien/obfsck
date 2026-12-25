@@ -237,6 +237,8 @@ pub struct Obfuscator {
     /// When false, structural PII (emails, IPs, users) is skipped even at
     /// standard/paranoid. Secrets are unaffected. Mirrors the `--pii off` CLI flag.
     pii: bool,
+    /// Redact usernames at standard as well as paranoid. Paranoid always redacts them.
+    redact_users: bool,
     /// Values in this set are never redacted even when they match a pattern.
     /// Supports exact strings and glob patterns (entries with `*` or `?`).
     allowlist: Allowlist,
@@ -251,6 +253,7 @@ impl Obfuscator {
         Self {
             level,
             pii: true,
+            redact_users: false,
             allowlist: Allowlist::default(),
             pattern_set: default_pattern_set(),
             map: ObfuscationMap::default(),
@@ -261,6 +264,12 @@ impl Obfuscator {
     /// Disable PII redaction (structural emails, IPs, users). Secrets are unaffected.
     pub fn with_pii(mut self, pii: bool) -> Self {
         self.pii = pii;
+        self
+    }
+
+    /// Opt in to username redaction below paranoid. Paranoid redacts usernames regardless.
+    pub fn with_redact_users(mut self, redact: bool) -> Self {
+        self.redact_users = redact;
         self
     }
 
@@ -352,7 +361,9 @@ impl Obfuscator {
             s = Cow::Owned(self.obfuscate_high_entropy(s.as_ref()));
         }
 
-        s = Cow::Owned(self.obfuscate_users(s.as_ref()));
+        if self.level == ObfuscationLevel::Paranoid || self.redact_users {
+            s = Cow::Owned(self.obfuscate_users(s.as_ref()));
+        }
 
         // Second secrets pass at paranoid: structural passes (paths, hostnames)
         // can reshape text so that secret patterns that matched on the original

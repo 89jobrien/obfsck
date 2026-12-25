@@ -8,7 +8,7 @@ examples:
 
   - label: "PyPI token"
     type: kv
-    input: "PYPI_TOKEN=pypi-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ABCDE"
+    input: "PYPI_TOKEN=pypi-AgEIcHlwaS5vcmcABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" # obfsck:ignore
 
   - label: "NuGet API key"
     type: kv

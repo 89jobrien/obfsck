@@ -1,5 +1,5 @@
 title: "Payments & Messaging"
-description: "Stripe, Twilio, SendGrid, Mailchimp, Mailgun API keys"
+description: "Stripe, Twilio, SendGrid, Mailchimp API keys"
 level: minimal
 examples:
   - label: "Stripe secret key (live)"
@@ -21,7 +21,3 @@ examples:
   - label: "Mailchimp API key"
     type: kv
     input: "MAILCHIMP_KEY=abcdef1234567890abcdef1234567890-us12"
-
-  - label: "Mailgun API key"
-    type: kv
-    input: "MAILGUN_API_KEY=key-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"

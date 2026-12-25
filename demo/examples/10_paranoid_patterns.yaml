@@ -26,7 +26,7 @@ examples:
     type: kv
     input: "AZURE_CLIENT_SECRET=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh"
 
-  - label: "Twilio auth token — 32 hex (paranoid group)"
+  - label: "Twilio auth token — 32 hex (same shape as Datadog; Datadog rule matches first)"
     type: kv
     input: "TWILIO_AUTH_TOKEN=a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
 

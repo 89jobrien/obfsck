@@ -3,7 +3,7 @@ rust = "stable"
 
 [tasks.demo]
 description = "Run the visual demo (builds release binary first)"
-run = "cargo build --release && uv run demo/demo.py"
+run = "cargo build --release && rust-script demo/demo.rs"
 
 
 [tasks.check]

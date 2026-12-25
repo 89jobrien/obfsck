@@ -14,13 +14,21 @@ examples:
     type: kv
     input: 'password = "s3cr3t-Database-P4ss!"'
 
+  - label: "Short password (7+ chars)"
+    type: kv
+    input: "password=hunter2"
+
+  - label: "Rust password field (type name, not a value)"
+    type: kv
+    input: "password: String,"
+
   - label: "Secret key in env"
     type: kv
-    input: 'SECRET_KEY=xK9mL2pQrStUvWxYzAbCdEfGhIj'
+    input: "SECRET_KEY=xK9mL2pQrStUvWxYzAbCdEfGhIj"
 
   - label: "API token in env"
     type: kv
-    input: 'TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc'
+    input: "TOKEN=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.abc"
 
   - label: "Private key header"
     type: kv

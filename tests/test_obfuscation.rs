@@ -5,6 +5,23 @@ use obfsck::{
 };
 use std::collections::HashMap;
 
+/// Standard level with username redaction opted in. USER tokens are paranoid-only by default.
+fn standard_with_users(text: &str) -> (String, obfsck::ObfuscationMapExport) {
+    let mut obfuscator = Obfuscator::new(ObfuscationLevel::Standard).with_redact_users(true);
+    let out = obfuscator.obfuscate(text);
+    (out, obfuscator.mapping())
+}
+
+#[test]
+fn standard_level_does_not_redact_users_by_default() {
+    let input = "user=alice from 10.0.0.7";
+    let (out, map) = obfuscate_text(input, ObfuscationLevel::Standard);
+
+    assert!(out.contains("user=alice"), "got: {out}");
+    assert!(!out.contains("[USER-"), "got: {out}");
+    assert!(map.users.is_empty());
+}
+
 #[test]
 fn parse_obfuscation_level_values() {
     assert_eq!(
@@ -25,7 +42,7 @@ fn parse_obfuscation_level_values() {
 #[test]
 fn obfuscate_text_replaces_ip_email_and_user_tokens() {
     let input = "user=alice from 10.0.0.7 email alice@example.com";
-    let (out, map) = obfuscate_text(input, ObfuscationLevel::Standard);
+    let (out, map) = standard_with_users(input);
 
     assert!(out.contains("[USER-1]"));
     assert!(out.contains("[IP-INTERNAL-1]"));
@@ -73,7 +90,7 @@ fn obfuscate_alert_obfuscates_output_and_fields() {
 #[test]
 fn repeated_values_map_to_single_stable_token() {
     let input = "src=10.0.0.7 dst=10.0.0.7 user=alice user=alice";
-    let (out, map) = obfuscate_text(input, ObfuscationLevel::Standard);
+    let (out, map) = standard_with_users(input);
 
     assert_eq!(out.matches("[IP-INTERNAL-1]").count(), 2);
     assert_eq!(out.matches("[USER-1]").count(), 2);
@@ -84,7 +101,7 @@ fn repeated_values_map_to_single_stable_token() {
 #[test]
 fn standard_level_keeps_system_users_visible() {
     let input = "user=root user=alice";
-    let (out, map) = obfuscate_text(input, ObfuscationLevel::Standard);
+    let (out, map) = standard_with_users(input);
 
     assert!(out.contains("user=root"));
     assert!(out.contains("user=[USER-1]"));
@@ -209,7 +226,7 @@ fn paranoid_level_preserves_sensitive_windows_paths() {
 fn user_re_matches_dotted_username() {
     // /Users/john.smith should redact john.smith as a username
     let input = "session started /Users/john.smith/.config";
-    let (out, map) = obfuscate_text(input, ObfuscationLevel::Standard);
+    let (out, map) = standard_with_users(input);
     assert!(
         map.users.contains_key("john.smith"),
         "dotted username not captured; map={map:?}\nout={out}"
@@ -220,7 +237,7 @@ fn user_re_matches_dotted_username() {
 fn user_re_matches_hyphenated_username() {
     // /home/deploy-user paths should redact deploy-user
     let input = "running as /home/deploy-user process";
-    let (out, map) = obfuscate_text(input, ObfuscationLevel::Standard);
+    let (out, map) = standard_with_users(input);
     assert!(
         map.users.contains_key("deploy-user"),
         "hyphenated username not captured; map={map:?}\nout={out}"
@@ -240,7 +257,7 @@ fn secret_pattern_definitions_compile() {
 fn user_re_does_not_capture_trailing_dot() {
     // Sentence-final period should not be included in the username
     let input = "started by /Users/joe.";
-    let (out, map) = obfuscate_text(input, ObfuscationLevel::Standard);
+    let (out, map) = standard_with_users(input);
     assert!(
         map.users.contains_key("joe"),
         "expected 'joe' in users map, got: {map:?}\nout={out}"

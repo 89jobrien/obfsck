@@ -109,6 +109,10 @@ pub struct RedactArgs {
     /// File containing allowlist entries, one per line.
     #[arg(long = "allowlist-file", value_name = "PATH")]
     allowlist_file: Option<PathBuf>,
+
+    /// Also redact usernames at standard level. Paranoid always redacts them.
+    #[arg(long)]
+    redact_users: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -262,6 +266,7 @@ pub fn run_redact_from_args(args: RedactArgs) -> Result<()> {
     // the same stable token throughout the entire input.
     let mut obfuscator = Obfuscator::new(level)
         .with_pii(pii_enabled)
+        .with_redact_users(args.redact_users)
         .with_pattern_set(pattern_set.clone())
         .with_allowlist(allowlist);
 

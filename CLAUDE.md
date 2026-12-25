@@ -84,7 +84,9 @@ fewer patterns therefore redacts fewer secrets — verified: with a minimal cust
 ## Documentation Gates
 
 `site/` is published to GitHub Pages, so drift is user-visible. Two gates run in
-CI (`site` job), in `just ci`, and in the pre-push hook via `just site-check`:
+CI (`site` job) and in `just ci`. The repo's `.githooks/pre-push` also runs them via
+`just site-check`, but the global pre-push hook does not call repo hooks, so a push
+does not run this check locally unless taskit's pre-push includes it:
 
 - `just site-validate` — tag balance, JSON validity, internal links
   (`rust-script scripts/validate-site.rs`)
@@ -106,9 +108,11 @@ Work items are tracked in `.ctx/HANDOFF.obfsck.obfsck.yaml` and
 
 ## Pre-commit Hook
 
-The global git hook runs `just scan-diff`, which pipes the staged diff through `obfsck scan` and
-then gitleaks. Fallbacks extract added lines and use `obfsck redact --level minimal`, then the
-deprecated `redact` binary.
+The global pre-commit hook runs the repo's `.githooks/pre-commit` first (`cargo check --workspace`,
+then `just scan-diff`). `just scan-diff` pipes the staged diff through `obfsck scan` and then
+gitleaks. The global hook also runs its own obfsck and gitleaks scans on the staged diff, plus
+`taskit check lint --affected` for Rust changes. Fallbacks extract added lines and use
+`obfsck redact --level minimal`, then the deprecated `redact` binary.
 
 **`obfsck scan` is canonical.** The standalone `scan` binary is a deprecated compatibility shim
 that warns and forwards; do not add new invocations of it. There is no `obfsck-scan` binary — do

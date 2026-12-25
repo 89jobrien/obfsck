@@ -4,7 +4,7 @@
 [allowlist]
 patterns = [
     # AWS's own documented example access key ID (docs.aws.amazon.com), used
-    # throughout demo/examples/*.yaml and demo/demo.py as a deterministic
+    # throughout demo/examples/*.yaml and demo/demo.rs as a deterministic
     # secret-detection fixture — not a real credential.
     "AKIAIOSFODNN7EXAMPLE",
     # Cargo.lock source URL for the crates.io index; not a secret. Inline

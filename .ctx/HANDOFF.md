@@ -1,11 +1,18 @@
-# Handoff — obfsck (2026-09-17)
+# Handoff — obfsck (20261215.222830)
+
+**Branch:** develop | **Build:** unknown | **Tests:** unknown locally (not run); ci.yml green on main 7a27f8d (2026-12-11) and PR #73 (2026-12-14); Release workflow and Nightly failing
+
+## Items
 
 | ID | P | Status | Title |
 |---|---|---|---|
-| t5 | P2 | blocked | Authorize before protected context lookup |
-| t24 | P2 | blocked | Remove reversible state from API and cache |
-| uncommitted-work | P1 | open | Uncommitted changes (2 files) |
+| obfsck-1 | P1 | open | fix-release-workflow-musl-build |
+| obfsck-2 | P2 | open | investigate-nightly-workflow-failures |
+| obfsck-3 | P2 | open | reconcile-develop-main-divergence |
+| t5 | P2 | blocked | authorize-before-protected-context-lookup |
+| t24 | P2 | blocked | remove-reversible-state-from-api-and-cache |
 
 ## Log
 
-- 20260917.131959: done=21 running=0 pending=21 blocked=2 [ae42cd7, e8a2757, cd41ae0, 464b557, 3291c0c, e03f000, 5c887e8, 3f1b685, e4e58a7, 421d614]
+- 20261215.222830: Published obfsck 0.2.0 to crates.io (manifest description fix PR [53fb6ca]
+- 20260917.131959: done=21 running=0 pending=21 blocked=2

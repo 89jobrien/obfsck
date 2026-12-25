@@ -91,6 +91,11 @@ const SECRETS: &[(&str, &str)] = &[
         "REDACTED-PASSWORD",
     ),
     ("DB_PASSWORD=op://vault/db/password", "1PASSWORD-REF"), // obfsck:ignore
+    ("password=hunter2", "REDACTED-PASSWORD"),               // obfsck:ignore
+    (
+        "SECRET_KEY=xK9mL2pQrStUvWxYzAbCdEfGhIj",
+        "REDACTED-SECRET-KEY",
+    ), // obfsck:ignore
 ];
 
 /// Returns every benign line that changed, with the output it produced.

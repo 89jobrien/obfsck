@@ -5,21 +5,21 @@ description: Build, run, test, and demo obfsck — a secret/PII redaction toolki
 
 obfsck is a Rust package that builds 6 binaries around one redaction engine.
 Drive the five specialized and compatibility entry points via
-`demo/demo.py --bin <name>` (a `uv`-run Python/rich script); use the canonical
+`rust-script demo/demo.rs --bin <name>` (a rust-script driver that runs the
+release binaries); use the canonical
 `obfsck redact` and `obfsck analyze` commands for direct invocation.
 
 All paths below are relative to the repo root (`obfsck/`).
 
 ## Prerequisites
 
-Rust toolchain and `uv` are expected to already be on `PATH` (this repo is
-mise-managed — `mise.toml` selects the stable Rust channel). Nothing else to install;
-`uv run demo/demo.py` auto-installs its own deps (`rich`, `pyyaml`) from the
-PEP 723 header at the top of the file.
+Rust toolchain and `rust-script` are expected to already be on `PATH` (this repo is
+mise-managed — `mise.toml` selects the stable Rust channel). `rust-script` resolves
+the `cargo` dependency block at the top of `demo/demo.rs` on first run.
 
 ```bash
-cargo --version   # verified: works out of the box in this container
-uv --version      # verified: uv 0.10.9
+cargo --version
+rust-script --version
 ```
 
 ## Build
@@ -36,30 +36,30 @@ kept explicit; every binary target requires that feature.
 ## Run (agent path)
 
 ```bash
-uv run demo/demo.py --bin all       # tours every binary in one run
-uv run demo/demo.py --bin redact    # original showcase — obfuscation levels
-uv run demo/demo.py --bin scan      # unified-diff secret scanner
-uv run demo/demo.py --bin mcp       # JSON-RPC stdio MCP server
-uv run demo/demo.py --bin analyzer  # LLM alert-analysis CLI
-uv run demo/demo.py --bin api       # axum REST server
+rust-script demo/demo.rs --bin all       # tours every binary in one run
+rust-script demo/demo.rs --bin redact    # original showcase — obfuscation levels
+rust-script demo/demo.rs --bin scan      # unified-diff secret scanner
+rust-script demo/demo.rs --bin mcp       # JSON-RPC stdio MCP server
+rust-script demo/demo.rs --bin analyzer  # LLM alert-analysis CLI
+rust-script demo/demo.rs --bin api       # axum REST server
 ```
 
-Each mode is self-contained and prints rich-formatted panels to stdout —
+Each mode is self-contained and prints colored panels to stdout —
 no artifacts land on disk, this is a terminal demo, not a screenshot tool.
 Verified output for each mode:
 
-| `--bin` | What it does | Verified result |
-|---|---|---|
-| `redact` (default) | Pipes `demo/examples/*.yaml` fixtures through `redact` using each example's configured level | Renders a before/after table per example; `[REDACTED-*]` tokens highlighted |
-| `scan` | Feeds a synthetic `git diff` with a Slack bot token through `scan --no-gitleaks` | `scan: 2 finding(s) detected` (exit 1) — pattern hit + structural hit on the same line |
-| `mcp` | Sends `tools/list` then `tools/call` (`audit`) over stdio JSON-RPC to `obfsck-mcp` | `tools/list` returns the `audit`/`generate-filters` schema; `audit` returns `{"hits":[{"count":1,"label":"SLACK-BOT"}]}` |
-| `analyzer` | Runs `analyzer --dry-run --loki-url http://127.0.0.1:1` (deliberately unreachable) | Exit 1, prints the `miette` fancy diagnostic chain (`obfsck::analyzer::http` → `client error (Connect)` → `Connection refused`) |
-| `api` | Starts `api` on a free port, `GET /health` and `GET /`, tears it down | `{"status":"healthy","service":"alert-analysis-api"}` (200), then the index HTML page |
+| `--bin`            | What it does                                                                                 | Verified result                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `redact` (default) | Pipes `demo/examples/*.yaml` fixtures through `redact` using each example's configured level | Renders a before/after table per example; `[REDACTED-*]` tokens highlighted                                                     |
+| `scan`             | Feeds a synthetic `git diff` with a Slack bot token through `scan --no-gitleaks`             | `scan: 2 finding(s) detected` (exit 1) — pattern hit + structural hit on the same line                                          |
+| `mcp`              | Sends `tools/list` then `tools/call` (`audit`) over stdio JSON-RPC to `obfsck-mcp`           | `tools/list` returns the `audit`/`generate-filters` schema; `audit` returns `{"hits":[{"count":1,"label":"SLACK-BOT"}]}`        |
+| `analyzer`         | Runs `analyzer --dry-run --loki-url http://127.0.0.1:1` (deliberately unreachable)           | Exit 1, prints the `miette` fancy diagnostic chain (`obfsck::analyzer::http` → `client error (Connect)` → `Connection refused`) |
+| `api`              | Starts `api` on a free port, `GET /health` and `GET /`, tears it down                        | `{"status":"healthy","service":"alert-analysis-api"}` (200), then the index HTML page                                           |
 
 Redact in file mode (bypasses the fixture showcase):
 
 ```bash
-uv run demo/demo.py --bin redact demo/examples/00_levels.yaml --level minimal
+rust-script demo/demo.rs --bin redact demo/examples/00_levels.yaml --level minimal
 ```
 
 Direct invocation without the driver, if you just need one binary:
@@ -110,18 +110,18 @@ property, and golden suites. 6 tests are skipped by design.
 - **The repo's own `.obfsck.toml` allowlist can silently neuter your own
   demo fixtures.** `.obfsck.toml` allowlists `AKIAIOSFODNN7EXAMPLE` (AWS's
   canonical example key) so the pre-commit hook doesn't flag it in
-  `demo/examples/`. That allowlist is loaded by *every* `scan` invocation
+  `demo/examples/`. That allowlist is loaded by _every_ `scan` invocation
   from this repo, including the demo driver — a `scan` demo fixture using
   that exact key silently reports "clean" (exit 0) instead of finding it.
   Check `.obfsck.toml` and `~/.config/obfsck/allowlist` before picking a
   fixture value, or the demo will quietly stop demonstrating anything.
-- **A fixture secret literal in `demo.py`'s own source trips the
-  pre-commit `scan-diff` hook on *this* repo** — the hook scans the
+- **A fixture secret literal in `demo.rs`'s own source trips the
+  pre-commit `scan-diff` hook on _this_ repo** — the hook scans the
   staged diff of every commit, including edits to the demo file itself.
-  `SAMPLE_DIFF`'s Slack token is built via `"-".join([...])` instead of
-  one contiguous string literal so the source bytes don't match the
-  pattern, while the *assembled* value (used at runtime, piped into
-  `scan`) still does. If you add a new fixture secret to `demo.py`, split
+  `fake_slack_token()` builds its Slack token via `["xoxb", ...].join("-")`
+  instead of one contiguous string literal so the source bytes don't match
+  the pattern, while the _assembled_ value (used at runtime, piped into
+  `scan`) still does. If you add a new fixture secret to `demo.rs`, split
   it the same way or the commit will fail its own pre-commit hook.
 - **`obfsck:ignore` on the line is cleaner than either workaround above.**
   A fixture literal followed by `obfsck:ignore` is exempt from both the

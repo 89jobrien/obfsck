@@ -10,4 +10,8 @@ patterns = [
     # Cargo.lock source URL for the crates.io index; not a secret. Inline
     # markers cannot go in a lock file, so it is allowlisted here.
     "registry+https://github.com/rust-lang/crates.io-index",
+    # Fake npm and NuGet token shapes in demo/examples/07_package_managers.yaml,
+    # used as deterministic secret-detection fixtures; not real credentials.
+    "npm_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij",
+    "oy2ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq",
 ]

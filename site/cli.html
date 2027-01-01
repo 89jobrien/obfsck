@@ -65,12 +65,14 @@ Arguments:
 Options:
   -o, --output &lt;OUTPUT&gt;        Write redacted output to this file instead of stdout
   -l, --level &lt;LEVEL&gt;          Obfuscation level: minimal, standard, paranoid [default: minimal]
+      --policy &lt;POLICY&gt;        Redaction policy. Model-ingress uses only bundled patterns and ignores allowlists [default: default] [possible values: default, model-ingress]
   -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config
       --audit                  Print a per-pattern match report to stderr. Output is still written to stdout
       --profile &lt;PROFILE&gt;      Preset profile: default, pii, full, paranoid [default: default]
       --pii &lt;PII&gt;              Enable or disable PII redaction (email, IP, names, SSN, etc.). Secrets (API keys, tokens) are always redacted regardless of this flag. Accepted values: on, off, true, false, yes, no, 1, 0 [default: on]
       --allowlist &lt;VALUE&gt;      Values to never redact, even if they match a pattern. Repeatable. Also loaded from ~/.config/obfsck/allowlist (one entry per line)
       --allowlist-file &lt;PATH&gt;  File containing allowlist entries, one per line
+      --redact-users           Also redact usernames at standard level. Paranoid always redacts them
   -h, --help                   Print help
   -V, --version                Print version
 </pre>
@@ -119,12 +121,13 @@ Options:
 Usage: obfsck scan [OPTIONS]
 
 Options:
-      --staged            Run `git diff --staged` internally instead of reading from stdin
-  -l, --level &lt;LEVEL&gt;     Obfuscation level for obfsck patterns: minimal, standard, paranoid [default: minimal]
-      --no-gitleaks       Skip the gitleaks scan even if gitleaks is on PATH
-      --require-gitleaks  Treat a missing gitleaks binary as an error (default: skip silently)
-  -h, --help              Print help
-  -V, --version           Print version
+      --staged             Run `git diff --staged` internally instead of reading from stdin
+  -l, --level &lt;LEVEL&gt;      Obfuscation level for obfsck patterns: minimal, standard, paranoid [default: minimal]
+      --no-gitleaks        Skip the gitleaks scan even if gitleaks is on PATH
+      --require-gitleaks   Treat a missing gitleaks binary as an error (default: skip silently)
+      --allowlist &lt;VALUE&gt;  Values to never report, even if they match a pattern. Repeatable. Merged with ~/.config/obfsck/allowlist and .obfsck.toml. Applies to obfsck findings only, not gitleaks
+  -h, --help               Print help
+  -V, --version            Print version
 </pre>
 </div>
         <h3 id="deprecated-binaries">Deprecated binaries</h3>
@@ -147,12 +150,14 @@ Arguments:
 Options:
   -o, --output &lt;OUTPUT&gt;        Write redacted output to this file instead of stdout
   -l, --level &lt;LEVEL&gt;          Obfuscation level: minimal, standard, paranoid [default: minimal]
+      --policy &lt;POLICY&gt;        Redaction policy. Model-ingress uses only bundled patterns and ignores allowlists [default: default] [possible values: default, model-ingress]
   -c, --config &lt;CONFIG&gt;        Path to secrets YAML config. Lookup order: explicit path → ~/.config/obfsck/secrets.yaml → bundled config
       --audit                  Print a per-pattern match report to stderr. Output is still written to stdout
       --profile &lt;PROFILE&gt;      Preset profile: default, pii, full, paranoid [default: default]
       --pii &lt;PII&gt;              Enable or disable PII redaction (email, IP, names, SSN, etc.). Secrets (API keys, tokens) are always redacted regardless of this flag. Accepted values: on, off, true, false, yes, no, 1, 0 [default: on]
       --allowlist &lt;VALUE&gt;      Values to never redact, even if they match a pattern. Repeatable. Also loaded from ~/.config/obfsck/allowlist (one entry per line)
       --allowlist-file &lt;PATH&gt;  File containing allowlist entries, one per line
+      --redact-users           Also redact usernames at standard level. Paranoid always redacts them
   -h, --help                   Print help
   -V, --version                Print version
 </pre>
@@ -218,6 +223,9 @@ Options:
 
       --require-gitleaks
           Treat a missing gitleaks binary as an error (default: skip silently)
+
+      --allowlist &lt;VALUE&gt;
+          Values to never report, even if they match a pattern. Repeatable. Merged with ~/.config/obfsck/allowlist and .obfsck.toml. Applies to obfsck findings only, not gitleaks
 
   -h, --help
           Print help (see a summary with &#x27;-h&#x27;)

@@ -48,6 +48,12 @@ pub struct ScanArgs {
     /// Treat a missing gitleaks binary as an error (default: skip silently).
     #[arg(long)]
     pub require_gitleaks: bool,
+
+    /// Values to never report, even if they match a pattern. Repeatable.
+    /// Merged with ~/.config/obfsck/allowlist and .obfsck.toml. Applies to
+    /// obfsck findings only, not gitleaks.
+    #[arg(long = "allowlist", value_name = "VALUE")]
+    pub allowlist: Vec<String>,
 }
 
 /// Run diff scanning using already-parsed command arguments, returning the
@@ -70,7 +76,7 @@ pub fn run_scan_from_args(args: ScanArgs) -> Result<i32> {
     // Run native obfsck scanner.
     let obfsck = ObfsckScanner {
         level,
-        allowlist: load_allowlist(),
+        allowlist: load_allowlist(args.allowlist.clone()),
         patterns: PatternSet::bundled(),
     };
     match obfsck.scan_diff(&diff) {
@@ -149,13 +155,14 @@ fn capture_diff(args: &ScanArgs) -> Result<String> {
 }
 
 /// Load allowlist entries from multiple sources (merged in order):
-///   1. `~/.config/obfsck/allowlist` (global, one entry per line)
-///   2. `.obfsck.toml` in the repo root (per-repo, `[allowlist] patterns = [...]`)
+///   1. `--allowlist` CLI values
+///   2. `~/.config/obfsck/allowlist` (global, one entry per line)
+///   3. `.obfsck.toml` in the repo root (per-repo, `[allowlist] patterns = [...]`)
 ///
 /// Entries containing `*` or `?` are treated as glob patterns.
 // qual:allow(iosp) reason: "I/O boundary — reads files and parses TOML; cannot cleanly separate"
-fn load_allowlist() -> Allowlist {
-    let mut entries = Vec::new();
+fn load_allowlist(inline: Vec<String>) -> Allowlist {
+    let mut entries = inline;
 
     // 1. Global allowlist file
     let home = std::env::var("HOME").unwrap_or_default();
@@ -426,6 +433,13 @@ mod tests {
             "diff --git a/f.txt b/f.txt\n--- a/f.txt\n+++ b/f.txt\n@@ -1,1 +1,2 @@\n+#[obfsck:ignore]\n+safe=1\n@@ -10,1 +11,2 @@\n+key={AWS_KEY}\n"
         );
         assert_eq!(scan(&diff).len(), 1);
+    }
+
+    #[test]
+    fn allowlist_flag_is_repeatable_and_reaches_allowlist() {
+        let args = ScanArgs::parse_from(["scan", "--allowlist", AWS_KEY, "--allowlist", "b"]);
+        assert_eq!(args.allowlist, vec![AWS_KEY.to_string(), "b".to_string()]);
+        assert!(load_allowlist(args.allowlist).contains(AWS_KEY));
     }
 
     #[test]
